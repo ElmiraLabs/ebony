@@ -1,6 +1,4 @@
-// Adaptateur réel du port iEbClientHttp : envoie la requête avec le client HTTP d'OWL (HTTPEnvoie) et mesure la durée.
-// Constaté avec OWL 1.6.0 : HTTPEnvoie ne lève rien quand la connexion échoue (CodeEtat 0, ErreurInfo() donne la cause, environ 2 s d'attente) ;
-// un 404 ou un 500 est une réponse normale ; boucler sur ..Entête donne la VALEUR puis le NOM ; OWL n'a pas de méthode OPTIONS (httpGet, Post, Put, Delete, Head, Patch).
+// Client HTTP réel, avec HTTPEnvoie d'OWL ; mesure la durée.
 cEbClientHttpReel est une Classe implemente iEbClientHttp
 
 	PROCEDURE PUBLIQUE Envoie(demande est un cEbDemandeHttp) : cEbReponseHttp

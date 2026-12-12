@@ -1,16 +1,11 @@
-// « ebony env » : examine la configuration du projet du dossier COURANT (config/env.json, .env, .env.secrets) sans démarrer l'application et sans rien écrire.
-// Rend le cEbEnv chargé de la bibliothèque d'exécution : c'est le même lecteur que celui de l'application, donc le même verdict. Il ne lève rien pour une configuration invalide
-// (c'est le résultat de l'examen) ; il ne lève que si l'examen est impossible. Règles, comme « upgrade » :
-//   - il faut un ebony.conf dans le dossier courant (pas de remontée vers les dossiers parents) ;
-//   - OWL doit travailler dans le dossier de lancement.
-// Ne lit que ; ne connaît que le port iEbSystemeFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 30 OWL mal placé, 31 pas un projet ebony.
+// « ebony env » : examine la configuration du projet du dossier courant sans démarrer l'application ni rien écrire.
+// Une configuration invalide est le résultat, pas une exception. Erreurs : 30 OWL mal placé, 31 pas un projet ebony.
 cEbExamenEnv est une Classe
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 	FIN
 
 	PROCEDURE PUBLIQUE Execute() : cEbEnv

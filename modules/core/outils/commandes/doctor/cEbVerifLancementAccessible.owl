@@ -1,14 +1,10 @@
 // Vérifie qu'OWL a pu se placer dans le dossier d'où l'utilisateur a lancé ebony.
-// Sous Windows, owl ne sait pas se placer dans un dossier dont le chemin contient un caractère non ASCII (rapport
-// 2026-10-chemins-non-ascii) : il reste alors dans le dossier du projet d'ebony, et une commande qui écrirait en chemin
-// relatif écrirait dans le dépôt d'ebony au lieu du dossier de l'utilisateur.
-// Ne connaît que le port iEbSystemeFichiers : se teste avec un faux disque.
 cEbVerifLancementAccessible est une Classe implemente iEbVerification
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 	FIN
 
 	// Identifiant stable de la vérification (sortie « ebony doctor --json ») : il ne change jamais, même si le libellé change.

@@ -1,4 +1,4 @@
-// Tests de EbMotsOwl : la liste des mots réservés d'OWL (mesurée avec owl 1.7.0) et le test d'appartenance.
+// Tests de EbMotsOwl : la liste des mots réservés d'OWL et le test d'appartenance.
 
 // 58 mots, sans doublon, en minuscules.
 PROCEDURE scenario_liste_des_mots()

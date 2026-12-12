@@ -1,8 +1,5 @@
-// Point d'entrée de la commande « ebony » : se place dans le dossier de lancement, lit le nom de la commande et appelle l'aiguillage (EbAiguillage.owl) ; une exception devient une ligne courte et un code de sortie.
-// Codes de sortie : EbSignaleEchec pose le code voulu dans cEbCodeSortie, et Fermeture() de projet.owl le rend (« RENVOYER » ailleurs ne donne pas de code dans un projet : OWL 1.9.0).
-//   0 = réussite (un avertissement de « doctor » ne change pas le code) ; 1 = échec de la commande ; 2 = usage incorrect (commande inconnue, argument manquant) ;
-//   70 = erreur interne (exception OWL non gérée, avec sa pile d'appels).
-// Un échec affiche une ligne « ebony : <cause> » (ou, avec --json, { "ok": false, "error": ... }), jamais une pile d'appels.
+// Point d'entrée de la commande « ebony » : se place dans le dossier de lancement, appelle l'aiguillage ; une exception devient une ligne courte et un code de sortie.
+// Codes : 0 réussite, 1 échec de la commande, 2 usage incorrect, 70 erreur interne. Un échec affiche « ebony : <cause> » (ou un objet JSON avec --json).
 EbPrincipal est une CollectionDeProcédures
 
 	PROCEDURE EbPrincipalExecute()

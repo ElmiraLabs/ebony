@@ -1,0 +1,33 @@
+// « ebony make » : lit la sous-commande et l'envoie à l'aiguillage généré (EbAiguillageSous). Sans module, aucune sous-commande n'existe.
+EbCommandeMake est une CollectionDeProcédures
+
+	// La sous-commande demandée : le premier argument après « make » qui n'est pas une option, ou "".
+	PROCEDURE EbSousCommandeDemandee(tabArgs est un tableau de chaînes) : chaîne
+		POUR i = 1 À tabArgs..Occurrence
+			SI Gauche(tabArgs[i], 1) <> "-" ET Gauche(tabArgs[i], 1) <> "/" ALORS
+				RENVOYER tabArgs[i]
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	// La phrase qui dit quelles sous-commandes existent (la liste est celle de EbSousCommandesDe, séparée par « | »).
+	PROCEDURE EbPhraseSousCommandesMake(sListe est une chaîne) : chaîne
+		SI sListe = "" ALORS
+			RENVOYER "Aucun module installé n'ajoute de sous-commande à « make »."
+		FIN
+		RENVOYER "Sous-commandes de « make » : " + Remplace(sListe, "|", ", ") + "."
+	FIN
+
+	// Racine de « make » : sans sous-commande, ou avec une inconnue, c'est un usage incorrect (code 25).
+	PROCEDURE EbExecuteMake()
+		sListe        est une chaîne = EbSousCommandesDe("make")
+		sSousCommande est une chaîne = EbSousCommandeDemandee(EbListeArgumentsApres("make"))
+		SI sSousCommande = "" ALORS
+			ExceptionDéclenche(25, "Il manque la sous-commande. " + EbPhraseSousCommandesMake(sListe))
+		FIN
+		SI PAS EbExecuteSousCommande("make", sSousCommande) ALORS
+			ExceptionDéclenche(25, "Sous-commande inconnue : « " + sSousCommande + " ». " + EbPhraseSousCommandesMake(sListe))
+		FIN
+	FIN
+FIN

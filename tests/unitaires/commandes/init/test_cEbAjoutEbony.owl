@@ -1,5 +1,4 @@
-// Tests de cEbAjoutEbony (« ebony init ») avec un faux disque : le cas normal, la preuve que RIEN de l'utilisateur n'est modifié, chaque refus avec son code,
-// et que rien n'est écrit quand une vérification échoue.
+// Tests de cEbAjoutEbony (« ebony init ») avec un faux disque : cas normal, rien de l'utilisateur modifié, refus et absence d'écriture.
 
 // Un disque où ebony est installé dans D:\ebony (bibliothèque : 3 fichiers, version 0.1.0) et où l'utilisateur est dans C:\Projets\Mon App, un projet OWL avec son projet.owl.
 PROCEDURE EbTestDisque() : cEbSystemeFichiersFictif
@@ -56,7 +55,7 @@ PROCEDURE scenario_ajout_complet()
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\AGENTS.md"), EbTestContenuAgents("Mon App"), "AGENTS.md créé")
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\ebony\VERSION"), "0.1.0" + Caract(10), "bibliothèque copiée")
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\ebony\config\README.md"), "config", "sous-dossier copié")
-	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, .gitignore, .env.exemple, .env.secrets.exemple, config/env.json, README.md, AGENTS.md, app/Composants.owl, ebony.conf", "liste des créés")
+	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, .gitignore, .env.exemple, .env.secrets.exemple, config/env.json, README.md, AGENTS.md, start/Composants.owl, ebony.conf", "liste des créés")
 	dbgVérifieEgalité(EbListeVirgules(oAjoute.Conserves()), "projet.owl", "liste des conservés")
 	dbgVérifieEgalité(oAjoute.Notes()..Occurrence, 1, "une seule note : appeler le registre des composants depuis le service")
 	dbgVérifieVrai(Position(oAjoute.Notes()[1], "POUR TOUT oComposant DE MonAppliComposantsDeclares()") > 0, "la note donne les lignes à ajouter au service")
@@ -80,7 +79,7 @@ PROCEDURE scenario_fichiers_existants_conserves()
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\.env.secrets.exemple"), "MON_SECRET=" + Caract(10), ".env.secrets.exemple intact")
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\README.md"), "Mon texte", "README.md intact")
 	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\AGENTS.md"), "Mes consignes", "AGENTS.md intact")
-	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, config/env.json, app/Composants.owl, ebony.conf", "seuls ebony/, config/env.json, le registre et ebony.conf sont créés (l'utilisateur n'avait pas de schéma)")
+	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, config/env.json, start/Composants.owl, ebony.conf", "seuls ebony/, config/env.json, le registre et ebony.conf sont créés (l'utilisateur n'avait pas de schéma)")
 	dbgVérifieEgalité(EbListeVirgules(oAjoute.Conserves()), "projet.owl, .gitignore, .env.exemple, .env.secrets.exemple, README.md, AGENTS.md", "six conservés")
 	dbgVérifieEgalité(oAjoute.Notes()..Occurrence, 4, "quatre notes : .gitignore, .env.exemple, .env.secrets.exemple et le registre à appeler")
 	dbgVérifieVrai(Position(oAjoute.Notes()[1], "storage/, .env") > 0 ET Position(oAjoute.Notes()[1], "ebony/,") = 0, "la note du .gitignore ne cite que ce qui manque : " + oAjoute.Notes()[1])
@@ -114,7 +113,7 @@ PROCEDURE scenario_avec_options()
 	dbgVérifieVrai(j.auth.jetons, "jetons")
 	dbgVérifieEgalité(j.auth.table, "users", "table")
 	dbgVérifieEgalité(j.auth.mode, "opaque", "mode")
-	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, .gitignore, .env.exemple, .env.secrets.exemple, config/env.json, README.md, AGENTS.md, app/Composants.owl, config/Auth.owl, ebony.conf", "config/Auth.owl dans les créés")
+	dbgVérifieEgalité(EbListeVirgules(oAjoute.Crees()), "ebony/, .gitignore, .env.exemple, .env.secrets.exemple, config/env.json, README.md, AGENTS.md, start/Composants.owl, config/Auth.owl, ebony.conf", "config/Auth.owl dans les créés")
 	dbgVérifieVrai(Position(oDisque.LitTexte("C:\Projets\Mon App\.env.exemple"), "DB_PORT=4900") > 0, ".env.exemple HFSQL")
 FIN
 
@@ -336,20 +335,20 @@ FIN
 // Un registre des composants qui existe déjà est conservé tel quel, jamais réécrit : il est listé parmi les conservés, et aucune note n'est nécessaire.
 PROCEDURE scenario_registre_existant_conserve()
 	oDisque est un cEbSystemeFichiersFictif = EbTestDisque()
-	oDisque.CreeDossier("C:\Projets\Mon App\app")
-	oDisque.EcritTexte("C:\Projets\Mon App\app\Composants.owl", "// le mien" + Caract(10))
+	oDisque.CreeDossier("C:\Projets\Mon App\start")
+	oDisque.EcritTexte("C:\Projets\Mon App\start\Composants.owl", "// le mien" + Caract(10))
 	oAjout  est un cEbAjoutEbony(oDisque, oDisque)
 	oAjoute est un cEbEbonyAjoute                  = oAjout.Execute(EbTestOptionsParDefaut())
-	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\app\Composants.owl"), "// le mien" + Caract(10), "le registre existant est intact")
-	dbgVérifieVrai(Position(EbListeVirgules(oAjoute.Conserves()), "app/Composants.owl") > 0, "il est annoncé parmi les conservés")
-	dbgVérifieEgalité(Position(EbListeVirgules(oAjoute.Crees()), "app/Composants.owl"), 0, "et pas parmi les créés")
+	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\start\Composants.owl"), "// le mien" + Caract(10), "le registre existant est intact")
+	dbgVérifieVrai(Position(EbListeVirgules(oAjoute.Conserves()), "start/Composants.owl") > 0, "il est annoncé parmi les conservés")
+	dbgVérifieEgalité(Position(EbListeVirgules(oAjoute.Crees()), "start/Composants.owl"), 0, "et pas parmi les créés")
 	dbgVérifieEgalité(oAjoute.Notes()..Occurrence, 0, "aucune note : le projet a déjà son registre")
 FIN
 
-// Un fichier nommé « app » empêche d'écrire le registre : conflit (28) avant toute écriture, comme pour ebony/ ou config.
-PROCEDURE scenario_app_est_un_fichier_conflit()
+// Un fichier nommé « start » empêche d'écrire le registre : conflit (28) avant toute écriture, comme pour ebony/ ou config.
+PROCEDURE scenario_start_est_un_fichier_conflit()
 	oDisque est un cEbSystemeFichiersFictif = EbTestDisque()
-	oDisque.EcritTexte("C:\Projets\Mon App\app", "un fichier")
+	oDisque.EcritTexte("C:\Projets\Mon App\start", "un fichier")
 	oAjout est un cEbAjoutEbony(oDisque, oDisque)
 	sRes   est une chaîne                         = ""
 	QUAND EXCEPTION DANS
@@ -358,7 +357,7 @@ PROCEDURE scenario_app_est_un_fichier_conflit()
 		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
 	FIN
 	dbgVérifieEgalité(Gauche(sRes, 3), "28|", "code 28")
-	dbgVérifieVrai(Position(sRes, "app (un fichier porte ce nom)") > 0, "nomme app")
+	dbgVérifieVrai(Position(sRes, "start (un fichier porte ce nom)") > 0, "nomme start")
 	dbgVérifieFaux(oDisque.FichierExiste("C:\Projets\Mon App\ebony.conf"), "rien n'est écrit : ebony.conf (écrit en dernier) manque")
 FIN
 
@@ -370,18 +369,32 @@ PROCEDURE scenario_registre_avec_le_composant_de_db()
 	oAjout    est un cEbAjoutEbony(oDisque, oDisque)
 	oOptions  est un cEbOptionsProjet                = EbTestOptionsAvecBurin("api", "postgresql", Faux, "")
 	oAjoute   est un cEbEbonyAjoute                  = oAjout.Execute(oOptions)
-	sRegistre est une chaîne                         = oDisque.LitTexte("C:\Projets\Mon App\app\Composants.owl")
+	sRegistre est une chaîne                         = oDisque.LitTexte("C:\Projets\Mon App\start\Composants.owl")
 	dbgVérifieVrai(Position(sRegistre, "PROCEDURE MonAppliComposantsDeclares() : tableau") > 0, "sous l'identifiant lu dans projet.owl")
 	dbgVérifieVrai(Position(sRegistre, `cEbServiceBase("postgresql")`) > 0, "la base du projet")
 FIN
 
 // Un projet slim : le registre est écrit quand même, vide, pour qu'un module puisse s'y ajouter plus tard sans toucher au service.
-PROCEDURE scenario_registre_vide_pour_slim()
-	oDisque   est un cEbSystemeFichiersFictif        = EbTestDisque()
-	oAjout    est un cEbAjoutEbony(oDisque, oDisque)
-	oOptions  est un cEbOptionsProjet                = EbTestOptionsAvecBurin("slim", "", Faux, "")
-	oAjoute   est un cEbEbonyAjoute                  = oAjout.Execute(oOptions)
-	sRegistre est une chaîne                         = oDisque.LitTexte("C:\Projets\Mon App\app\Composants.owl")
-	dbgVérifieVrai(Position(sRegistre, "PROCEDURE MonAppliComposantsDeclares() : tableau") > 0, "la procédure existe")
-	dbgVérifieEgalité(Position(sRegistre, "oComposant"), 0, "aucun composant")
+PROCEDURE scenario_slim_n_ecrit_ni_registre_ni_configuration()
+	oDisque  est un cEbSystemeFichiersFictif        = EbTestDisque()
+	oAjout   est un cEbAjoutEbony(oDisque, oDisque)
+	oOptions est un cEbOptionsProjet                = EbTestOptionsAvecBurin("slim", "", Faux, "")
+	oAjoute  est un cEbEbonyAjoute                  = oAjout.Execute(oOptions)
+	dbgVérifieEgalité(oDisque.FichierExiste("C:\Projets\Mon App\start\Composants.owl"), Faux, "pas de registre : aucun module")
+	dbgVérifieEgalité(oDisque.FichierExiste("C:\Projets\Mon App\.env.exemple"), Faux, "pas de .env.exemple")
+	dbgVérifieEgalité(oDisque.FichierExiste("C:\Projets\Mon App\.env.secrets.exemple"), Faux, "pas de .env.secrets.exemple")
+	dbgVérifieEgalité(oDisque.FichierExiste("C:\Projets\Mon App\config\env.json"), Faux, "pas de schéma de configuration")
+	dbgVérifieVrai(oDisque.FichierExiste("C:\Projets\Mon App\ebony.conf"), "ebony.conf est écrit")
+FIN
+
+// Un projet créé avant le déplacement du registre (il est dans app/) : « init » le garde là et ne crée pas un second registre dans start/.
+PROCEDURE scenario_registre_dans_app_d_un_projet_ancien()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisque()
+	oDisque.CreeDossier("C:\Projets\Mon App\app")
+	oDisque.EcritTexte("C:\Projets\Mon App\app\Composants.owl", "// le mien" + Caract(10))
+	oAjout  est un cEbAjoutEbony(oDisque, oDisque)
+	oAjoute est un cEbEbonyAjoute                  = oAjout.Execute(EbTestOptionsParDefaut())
+	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\Mon App\app\Composants.owl"), "// le mien" + Caract(10), "le registre d'app/ est intact")
+	dbgVérifieFaux(oDisque.FichierExiste("C:\Projets\Mon App\start\Composants.owl"), "aucun second registre dans start/")
+	dbgVérifieVrai(Position(EbListeVirgules(oAjoute.Conserves()), "app/Composants.owl") > 0, "annoncé parmi les conservés, sous son vrai chemin")
 FIN

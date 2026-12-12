@@ -1,13 +1,11 @@
-// Adaptateur du port iEbLectureEnv (bibliothèque d'exécution) pour ebony : lit les fichiers de configuration d'un projet, dont le dossier n'est PAS le dossier de travail d'ebony.
-// Les chemins reçus sont ceux du projet (« .env », « config/env.json ») ; ils sont placés sous le dossier du projet, ce qui garde des noms lisibles dans les messages et dans « source ».
-// Passe par le port iEbSystemeFichiers : se teste avec le faux disque.
+// Lit les fichiers de configuration d'un projet (port iEbLectureEnv), placés sous le dossier du projet.
 cEbLectureEnvProjet est une Classe implemente iEbLectureEnv
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 	sDossier est une chaîne            = ""
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, dossier est une chaîne)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 		:sDossier = dossier
 	FIN
 

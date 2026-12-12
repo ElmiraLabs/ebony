@@ -1,0 +1,91 @@
+// Tests de cEbMakeControleur (« ebony make controller ») avec un faux disque : le fichier écrit, la simulation, et les quatre refus (codes 25, 28, 30 et 31). Rien n'est jamais remplacé.
+
+PROCEDURE EbTestDisqueControleur() : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
+	oDisque.CreeDossier("C:\Projets\mon-app")
+	oDisque.AjouteFichier("C:\Projets\mon-app\ebony.conf", "{}")
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestEchecControleur(oMake est un cEbMakeControleur, tabNom est un tableau de chaînes) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		oGenere est un cEbControleurGenere <- oMake.Execute(tabNom, Faux)
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Cas normal : le fichier est écrit sous app/http, avec le contenu du contrôleur, et le résultat dit où et comment le brancher.
+PROCEDURE scenario_make_controleur_ecrit_le_fichier()
+	oDisque  est un cEbSystemeFichiersFictif                           = EbTestDisqueControleur()
+	oMake    est un cEbMakeControleur(oDisque, oDisque)
+	tabNom   est un tableau de chaînes                                 = ["Bon", "de", "commande"]
+	oGenere  est un cEbControleurGenere <- oMake.Execute(tabNom, Faux)
+	sFichier est une chaîne                                            = EbJointChemin("C:\Projets\mon-app", "app/http/ControleurBonDeCommande.owl")
+	dbgVérifieVrai(oDisque.FichierExiste(sFichier), "le fichier existe")
+	dbgVérifieEgalité(oDisque.ContenuDe(sFichier), EbContenuDuControleur("cControleurBonDeCommande", "bon-de-commande"), "contenu du contrôleur")
+	dbgVérifieEgalité(oGenere.Chemin(), "app/http/ControleurBonDeCommande.owl", "chemin relatif au projet")
+	dbgVérifieEgalité(oGenere.Classe(), "cControleurBonDeCommande", "classe")
+	dbgVérifieEgalité(oGenere.Segment(), "bon-de-commande", "segment")
+	dbgVérifieFaux(oGenere.Simulation(), "pas une simulation")
+FIN
+
+// --dry-run : le résultat est le même, mais rien n'est écrit.
+PROCEDURE scenario_make_controleur_dry_run_n_ecrit_rien()
+	oDisque est un cEbSystemeFichiersFictif                           = EbTestDisqueControleur()
+	nAvant  est un entier                                             = oDisque.NbFichiers()
+	oMake   est un cEbMakeControleur(oDisque, oDisque)
+	tabNom  est un tableau de chaînes                                 = ["Client"]
+	oGenere est un cEbControleurGenere <- oMake.Execute(tabNom, Vrai)
+	dbgVérifieVrai(oGenere.Simulation(), "simulation")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "aucun fichier écrit")
+	dbgVérifieEgalité(oGenere.Chemin(), "app/http/ControleurClient.owl", "le chemin qui serait écrit")
+FIN
+
+// Refus 28 : le fichier existe déjà, il est intact et rien d'autre n'est écrit.
+PROCEDURE scenario_make_controleur_refuse_d_ecraser()
+	oDisque  est un cEbSystemeFichiersFictif = EbTestDisqueControleur()
+	sFichier est une chaîne                  = EbJointChemin("C:\Projets\mon-app", "app/http/ControleurClient.owl")
+	oDisque.AjouteFichier(sFichier, "// à moi")
+	nAvant est un entier                              = oDisque.NbFichiers()
+	oMake  est un cEbMakeControleur(oDisque, oDisque)
+	tabNom est un tableau de chaînes                  = ["Client"]
+	sRes   est une chaîne                             = EbTestEchecControleur(oMake, tabNom)
+	dbgVérifieEgalité(Gauche(sRes, 3), "28|", "code 28")
+	dbgVérifieEgalité(oDisque.ContenuDe(sFichier), "// à moi", "le fichier de l'utilisateur est intact")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien d'autre n'est écrit")
+FIN
+
+// Refus 25 : pas de nom, ou un nom sans lettre ni chiffre. Rien n'est écrit.
+PROCEDURE scenario_make_controleur_refuse_un_nom_vide()
+	oDisque est un cEbSystemeFichiersFictif            = EbTestDisqueControleur()
+	nAvant  est un entier                              = oDisque.NbFichiers()
+	oMake   est un cEbMakeControleur(oDisque, oDisque)
+	tabVide est un tableau de chaînes
+	dbgVérifieEgalité(Gauche(EbTestEchecControleur(oMake, tabVide), 3), "25|", "aucun nom")
+	tabSymboles est un tableau de chaînes = ["!!"]
+	dbgVérifieEgalité(Gauche(EbTestEchecControleur(oMake, tabSymboles), 3), "25|", "un nom sans lettre ni chiffre")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN
+
+// Refus 31 : pas d'ebony.conf dans le dossier courant.
+PROCEDURE scenario_make_controleur_refuse_hors_projet()
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\ailleurs")
+	oMake   est un cEbMakeControleur(oDisque, oDisque)
+	tabNom  est un tableau de chaînes                              = ["Client"]
+	dbgVérifieEgalité(Gauche(EbTestEchecControleur(oMake, tabNom), 3), "31|", "code 31")
+	dbgVérifieEgalité(oDisque.NbFichiers(), 0, "rien n'est écrit")
+FIN
+
+// Refus 30 : OWL travaille ailleurs que dans le dossier de lancement.
+PROCEDURE scenario_make_controleur_refuse_owl_mal_place()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueControleur()
+	oDisque.DefinitActif("C:\ebony")
+	nAvant est un entier                              = oDisque.NbFichiers()
+	oMake  est un cEbMakeControleur(oDisque, oDisque)
+	tabNom est un tableau de chaînes                  = ["Client"]
+	dbgVérifieEgalité(Gauche(EbTestEchecControleur(oMake, tabNom), 3), "30|", "code 30")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN

@@ -1,5 +1,4 @@
-// Tests de EbLectureFournisseurs : le membre « fournisseurs » du manifeste d'un module (valeurs permises de --base, défaut, fournisseurs qui savent appliquer des migrations), lu comme des DONNÉES.
-// Aucun disque : le texte du manifeste est passé en argument. Une entrée invalide est une exception de code 22 qui la nomme.
+// Tests de EbLectureFournisseurs : le membre « fournisseurs » d'un manifeste, lu sans disque ; une entrée invalide lève (22).
 
 // Lance la lecture et rend « code|message » si elle lève, ou « » si elle réussit.
 PROCEDURE EbTestRefusFournisseurs(sTexte est une chaîne) : chaîne

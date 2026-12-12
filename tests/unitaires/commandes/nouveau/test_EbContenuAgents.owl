@@ -43,15 +43,19 @@ PROCEDURE scenario_agents_forme_du_texte()
 	dbgVérifieEgalité(Droite(sContenu, 1), Caract(10), "terminé par un saut de ligne")
 FIN
 
-// Le kit slim : AGENTS.md ne décrit ni migrations, ni repositories, ni commandes make, migrate ou token, et dit que le projet est un kit slim ; sans option, le texte est celui du kit api.
+// Le kit slim : AGENTS.md est court, ne parle d'aucun module et renvoie à owl gotchas ; sans option, le texte est celui du kit api.
 PROCEDURE scenario_agents_kit_slim()
 	oSlim est un cEbOptionsProjet("slim", "", Faux, "")
 	sSlim est une chaîne                                = EbContenuAgentsAvecOptions("x", oSlim)
-	dbgVérifieVrai(Position(sSlim, "kit slim") > 0, "dit que c'est un kit slim")
+	dbgVérifieEgalité(Position(sSlim, "kit slim"), 0, "pas de mot de kit : le projet est celui du cœur")
+	dbgVérifieEgalité(Position(sSlim, "piège"), 0, "aucune mesure sur OWL : owl gotchas les donne")
+	dbgVérifieVrai(Position(sSlim, "owl gotchas") > 0, "renvoie à owl gotchas")
+	dbgVérifieVrai(Position(sSlim, "start/Routes.owl") > 0, "dit où sont les routes")
+	dbgVérifieVrai(Position(sSlim, "owl test") > 0, "dit comment tester")
 	dbgVérifieEgalité(Position(sSlim, "database/migrations"), 0, "pas de migrations")
 	dbgVérifieEgalité(Position(sSlim, "repository"), 0, "pas de repository")
 	dbgVérifieEgalité(Position(sSlim, "AUTH_ROUTES"), 0, "pas de routes protégées")
-	dbgVérifieVrai(Position(sSlim, "owl --check projet.owl") > 0, "garde les conseils sur OWL")
+	dbgVérifieVrai(Position(sSlim, "owl --check projet.owl") > 0, "garde la commande de vérification")
 	oApi est un cEbOptionsProjet("api", "sqlite", Faux, "")
 	dbgVérifieEgalité(EbContenuAgentsAvecOptions("x", oApi), EbTestContenuAgents("x"), "le kit api est le texte par défaut")
 FIN

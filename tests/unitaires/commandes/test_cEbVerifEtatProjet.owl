@@ -1,7 +1,6 @@
 // Tests de cEbVerifEtatProjet : ebony.conf lisible, ebony/ présent et conforme au minimum demandé. Utilise un faux disque.
 
-// Un disque où l'utilisateur est dans le projet C:\Projets\mon-app (ebony.conf avec le minimum donné) et où l'ebony installé (D:\ebony) fournit la version 0.1.0.
-// ebony/ n'existe pas encore : chaque scénario le crée comme il l'entend.
+// Un disque où l'utilisateur est dans C:\Projets\mon-app et où l'ebony installé (D:\ebony) fournit la version 0.1.0 ; ebony/ n'existe pas.
 PROCEDURE EbTestDisqueEtat(sMinimum est une chaîne) : cEbSystemeFichiersFictif
 	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
 	oDisque.DefinitInstallation("D:\ebony")

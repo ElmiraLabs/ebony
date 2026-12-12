@@ -1,15 +1,36 @@
 EbCommandeUninstall est une CollectionDeProcédures
 
-	// Racine de composition de « uninstall » : OWL vérifie et annonce ; le lanceur retire ebony du PATH puis supprime les versions installées (OWL ne sait faire ni l'un ni l'autre).
-	// Une erreur est une exception (code 41), donc code de sortie 1 (70 sans le lanceur) et le lanceur ne touche à rien.
+	// Désinstalle ebony : retire du PATH, puis supprime les versions installées (le lanceur, ou un
+	// PowerShell détaché depuis ebony.exe). Une erreur est une exception : code de sortie 1, rien n'est supprimé.
 	PROCEDURE EbExecuteUninstall()
 		oSysteme         est un cEbSystemeFichiersReel
+		oVariables       est un cEbVariablesUtilisateurReel
 		oDesinstallation est un cEbDesinstallationEbony(oSysteme)
-		oDesinstalle     est un cEbEbonyDesinstalle               = oDesinstallation.Execute()
+		oDesinstalle     est un cEbEbonyDesinstalle <- oDesinstallation.Execute()
 		SI oDesinstalle.Present() ALORS
-			Trace("Désinstallation d'ebony : les versions installées dans " + oDesinstalle.Base() + " vont être supprimées et ebony retiré du PATH.")
+			Trace("Désinstallation d'ebony : ebony va être retiré du PATH (si OWL peut l'écrire sans l'abîmer), puis les versions installées dans " + oDesinstalle.Base() + " vont être supprimées.")
 		SINON
 			Trace("ebony n'est pas installé dans " + oDesinstalle.Base() + " : rien à supprimer. Si une entrée d'ebony reste dans le PATH, elle va être retirée.")
+		FIN
+		oInscription est un cEbInscriptionPath(oVariables, SysVariableEnvironnement("EBONY_PATH_VAR", "Path"))
+		Trace(oInscription.Retire(EbJointChemin(oSysteme.DossierProgrammesLong(), "ebony")))
+		SI oSysteme.CheminExecutable() <> "" ALORS
+			EbDesinstalleDepuisExecutable(oSysteme, oDesinstalle)
+		FIN
+	FIN
+
+	// Depuis ebony.exe : retire l'entrée « Applications installées », puis lance la suppression des fichiers.
+	PROCEDURE EbDesinstalleDepuisExecutable(oSysteme est un cEbSystemeFichiersReel, oDesinstalle est un cEbEbonyDesinstalle)
+		oApps est un cEbApplicationsInstalleesReelles(SysVariableEnvironnement("EBONY_APPS_CLE", "Ebony"))
+		SI oApps.Retire() ALORS
+			Trace("L'entrée « Ebony » de « Applications installées » est retirée.")
+		SINON
+			Trace("Pas d'entrée « Ebony » dans « Applications installées » : rien à retirer.")
+		FIN
+		SI oDesinstalle.Present() ALORS
+			oProgrammes  est un cEbProgrammesReels
+			oSuppression est un cEbSuppressionDetachee(oProgrammes, oSysteme)
+			Trace(oSuppression.Lance(oDesinstalle.Base()))
 		FIN
 	FIN
 FIN

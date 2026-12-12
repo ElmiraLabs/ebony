@@ -1,11 +1,8 @@
-// Quels fichiers des modules écrire pour ce projet et cette commande, d'après ce que le manifeste de chaque fichier demande : fonctions pures (aucun accès au disque), testées dans tests/unitaires/commandes/nouveau/.
-// Le cœur ne sait ni ce que contient un fichier ni pourquoi il dépend d'une capacité : il compare les mots que le manifeste donne.
+// Quels fichiers des modules écrire pour ce projet et cette commande, d'après leur manifeste. Fonctions pures.
 EbFichiersModules est une CollectionDeProcédures
 
-	// Les fichiers des modules à écrire pour ce projet (tableau de cEbFichierModule), dans l'ordre. sCommande : « new », « init » ou « add ». Un fichier est écrit si :
-	//   - il ne se limite pas à une autre commande (« commande ») ;
-	//   - le fournisseur du projet offre sa capacité (« capacite »), ou il n'en exige aucune ;
-	//   - il ne dépend d'aucune option, ou d'« auth » et le projet la demande (avec {table_utilisateurs} remplacé).
+	// Les fichiers des modules à écrire (des cEbFichierModule) pour sCommande (« new », « init » ou « add ») : ceux qui ne se limitent pas à une autre commande,
+	// dont la capacité est offerte par le fournisseur, et dont l'option éventuelle est demandée.
 	PROCEDURE EbFichiersAEcrire(fichiers est un tableau, oOptions est un cEbOptionsProjet, sCommande est une chaîne, oFournisseurs est un cEbFournisseursModule) : tableau
 		tabAEcrire est un tableau
 		POUR TOUT oFichier DE fichiers
@@ -13,7 +10,7 @@ EbFichiersModules est une CollectionDeProcédures
 				SI oFichier.Option() = "" ALORS
 					TableauAjoute(tabAEcrire, oFichier)
 				SINON
-					oResolu est un cEbFichierModule = oFichier.Resolue(oOptions.TableUtilisateurs())
+					oResolu est un cEbFichierModule <- oFichier.Resolue(oOptions.TableUtilisateurs())
 					TableauAjoute(tabAEcrire, oResolu)
 				FIN
 			FIN
@@ -21,7 +18,7 @@ EbFichiersModules est une CollectionDeProcédures
 		RENVOYER tabAEcrire
 	FIN
 
-	// Les capacités (sans doublon, dans l'ordre) que des fichiers de ce module demandent pour cette commande et cette option, et que le fournisseur du projet n'offre pas : ces fichiers ne seront pas écrits, et « ebony add » le dit.
+	// Les capacités que des fichiers demandent et que le fournisseur du projet n'offre pas, sans doublon.
 	PROCEDURE EbCapacitesNonOffertes(fichiers est un tableau, oOptions est un cEbOptionsProjet, sCommande est une chaîne, oFournisseurs est un cEbFournisseursModule) : tableau de chaînes
 		tabNonOffertes est un tableau de chaînes
 		POUR TOUT oFichier DE fichiers

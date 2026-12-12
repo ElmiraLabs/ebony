@@ -1,5 +1,4 @@
-// Résultat d'une vérification : un statut, ce qui a été constaté et, si besoin, quoi faire.
-// Objet valeur : créé une fois par le constructeur, jamais modifié ensuite ; les champs sont privés, on les lit par les accesseurs.
+// Résultat d'une vérification : un statut, ce qui a été constaté et, si besoin, quoi faire. Valeur immuable.
 cEbResultatVerification est une Classe
 PRIVÉ
 	sNom        est une chaîne
@@ -24,7 +23,6 @@ PRIVÉ
 		RENVOYER :nStatut
 	FIN
 
-	// Ce qui a été constaté.
 	PROCEDURE PUBLIQUE Message() : chaîne
 		RENVOYER :sMessage
 	FIN

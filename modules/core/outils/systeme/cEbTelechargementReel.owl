@@ -1,0 +1,33 @@
+// Téléchargements HTTP(S) avec HTTPEnvoie d'OWL ; les redirections sont suivies.
+cEbTelechargementReel est une Classe implemente iEbTelechargement
+
+	// Lève une exception si le serveur ne répond pas ou si le statut n'est pas 200.
+	PROCEDURE PRIVÉE Get(sUrl est une chaîne) : httpRéponse
+		req est un httpRequête
+		req..URL     = sUrl
+		req..Méthode = httpGet
+		rep est un httpRéponse = HTTPEnvoie(req)
+		SI rep..CodeEtat = 0 ALORS
+			ExceptionDéclenche(12, "le serveur ne répond pas (" + sUrl + ") : " + ErreurInfo())
+		FIN
+		SI rep..CodeEtat <> 200 ALORS
+			ExceptionDéclenche(12, "réponse HTTP " + rep..CodeEtat + " " + rep..DescriptionCodeEtat + " (" + sUrl + ")")
+		FIN
+		RENVOYER rep
+	FIN
+
+	PROCEDURE PUBLIQUE LitTexte(sUrl est une chaîne) : chaîne
+		rep    est un httpRéponse = :Get(sUrl)
+		sTexte est une chaîne     = rep..Contenu
+		RENVOYER sTexte
+	FIN
+
+	// Lève une exception si le fichier ne peut pas être écrit.
+	PROCEDURE PUBLIQUE TelechargeFichier(sUrl est une chaîne, sFichier est une chaîne)
+		rep est un httpRéponse = :Get(sUrl)
+		buf est un buffer      = ChaîneVersBuffer(rep..Contenu, encWindows1252)
+		SI PAS fSauveBuffer(EbCheminDuSysteme(sFichier), buf) ALORS
+			ExceptionDéclenche(12, "écriture impossible de " + sFichier + " : " + ErreurInfo())
+		FIN
+	FIN
+FIN

@@ -1,0 +1,90 @@
+// Tests de EbPorteHttp, la porte d'entrée du routeur : le contexte construit depuis une requête native, et le journal des erreurs du serveur branché par EbPorteInitialise.
+
+gDisquePorte  est un cEbLectureEnvFictive
+gSortiePorte  est un cEbSortieJournalFictive
+gHorlogePorte est un cEbHorlogeFictive
+gAppPorte     est un cEbApplication          = cEbApplication(gDisquePorte, gSortiePorte, gHorlogePorte)
+
+// Fixture : une application DÉMARRÉE (son journal n'existe qu'après Démarre, comme dans FinInitialisation du service) avec un journal factice, posée comme application du service ; un routeur vide.
+PROCEDURE avantChaqueTest()
+	gDisquePorte  = cEbLectureEnvFictive()
+	gSortiePorte  = cEbSortieJournalFictive()
+	gHorlogePorte = cEbHorlogeFictive()
+	gDisquePorte.AjouteFichier("config/env.json", `{"variables":[{"cle":"DB_FICHIER","type":"chemin","defaut":":memory:"}]}`)
+	gAppPorte = cEbApplication(gDisquePorte, gSortiePorte, gHorlogePorte)
+	cEbServiceApplication.Definit(gAppPorte)
+	gAppPorte.Démarre()
+	cEbRouteur.Remet()
+FIN
+
+// Fixture : ferme l'application du scénario, même s'il a échoué en route.
+PROCEDURE apresChaqueTest()
+	gAppPorte.Arrête()
+FIN
+
+PROCEDURE EbTestPorteRepond(sMethode est une chaîne, sUrl est une chaîne) : cEbContexte
+	tSeg  est un tableau de chaînes = ChaîneVersTableau(sUrl, "/")
+	tVide est un tableau associatif
+	oCtx  est un cEbContexte        = EbPorteContexte(sMethode, tSeg, "", sUrl, tVide)
+	cEbRouteur.Repond(oCtx)
+	RENVOYER oCtx
+FIN
+
+PROCEDURE EbTestPorteContient(sTexte est une chaîne, sMorceau est une chaîne) : booléen
+	RENVOYER Taille(Remplace(sTexte, sMorceau, "")) < Taille(sTexte)
+FIN
+
+// Le contexte reprend la méthode, le corps, l'adresse et les segments de la requête native, et range les en-têtes en minuscules (LitEntete les retrouve quelle que soit la casse demandée).
+PROCEDURE scenario_le_contexte_vient_de_la_requete_native()
+	tSeg est un tableau de chaînes
+	TableauAjoute(tSeg, "clients")
+	TableauAjoute(tSeg, "12")
+	tNatifs est un tableau associatif
+	tNatifs["Content-Type"] = "application/json"
+	tNatifs["X-Test"] = "oui"
+	oCtx est un cEbContexte = EbPorteContexte("POST", tSeg, `{"a":1}`, "clients/12?x=1", tNatifs)
+	dbgVérifieEgalité(oCtx.LaMethode(), "POST", "méthode")
+	dbgVérifieEgalité(oCtx.LitCorps(), `{"a":1}`, "corps")
+	dbgVérifieEgalité(oCtx.Segments()..Occurrence, 2, "segments")
+	dbgVérifieEgalité(oCtx.LitQuery("x"), "1", "la query vient de l'adresse brute")
+	dbgVérifieEgalité(oCtx.LitEntete("content-type"), "application/json", "en-tête retrouvé en minuscules")
+	dbgVérifieEgalité(oCtx.LitEntete("X-TEST"), "oui", "en-tête retrouvé quelle que soit la casse")
+FIN
+
+// EbPorteInitialise repart d'un routeur vide : les routes d'avant disparaissent.
+PROCEDURE scenario_initialise_repart_de_zero()
+	cEbRouteur.Get("avant",(c) => c.EcritTexte("avant"))
+	EbPorteInitialise()
+	dbgVérifieEgalité(cEbRouteur.NbRoutes(), 0, "plus de route")
+FIN
+
+// Une erreur du serveur (exception sans code HTTP) est écrite au journal de l'application, avec la méthode et le message ; la réponse reste un 500 au message fixe.
+PROCEDURE scenario_une_erreur_du_serveur_va_au_journal()
+	EbPorteInitialise()
+	nAvant est un entier = gSortiePorte.NbLignes()
+	cEbRouteur.Get("plante", EbTestGestionnairesHttp.EbTestPlante)
+	oCtx est un cEbContexte = EbTestPorteRepond("GET", "plante")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 500, "500")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), `{"code":"erreur_interne","message":"Une erreur interne est survenue."}`, "le détail n'est pas dans la réponse : message fixe")
+	dbgVérifieEgalité(gSortiePorte.NbLignes(), nAvant + 1, "une ligne de plus au journal")
+	dbgVérifieEgalité(EbTestPorteContient(gSortiePorte.Ligne(nAvant + 1), "Erreur dans une route (code 0, GET)"), Vrai, "code et méthode")
+FIN
+
+// Une erreur du client (403) n'est pas journalisée.
+PROCEDURE scenario_une_erreur_du_client_n_est_pas_journalisee()
+	EbPorteInitialise()
+	nAvant est un entier = gSortiePorte.NbLignes()
+	cEbRouteur.Get("interdit", EbTestGestionnairesHttp.EbTestLeve403)
+	EbTestPorteRepond("GET", "interdit")
+	dbgVérifieEgalité(gSortiePorte.NbLignes(), nAvant, "rien de plus au journal")
+FIN
+
+// Un 503 levé par une route est une erreur du serveur : journalisée avec son code et son message.
+PROCEDURE scenario_un_503_est_journalise_avec_son_code()
+	EbPorteInitialise()
+	nAvant est un entier = gSortiePorte.NbLignes()
+	cEbRouteur.Get("erreur/:code", EbTestGestionnairesHttp.EbTestLeveCode)
+	EbTestPorteRepond("GET", "erreur/503")
+	dbgVérifieEgalité(gSortiePorte.NbLignes(), nAvant + 1, "une ligne de plus")
+	dbgVérifieEgalité(EbTestPorteContient(gSortiePorte.Ligne(nAvant + 1), "(code 503, GET) : echec 503"), Vrai, "code et message")
+FIN

@@ -1,8 +1,6 @@
-// Tests de cEbInstallationEbony (« ebony install ») avec un faux disque : l'installation d'ebony dans le dossier des programmes, un dossier par version, chaque refus avec son code,
-// et la preuve que RIEN n'est écrit ni supprimé quand l'opération est refusée.
+// Tests de cEbInstallationEbony (« ebony install ») avec un faux disque : un dossier par version, refus avec leur code, rien écrit ni supprimé.
 
-// Un disque où la copie d'ebony qui s'exécute est D:\Source\ebony (le strict nécessaire plus des fichiers qui ne doivent PAS être copiés), version sVersion,
-// et où le dossier des programmes de l'utilisateur est C:\Users\moi\AppData\Local\Programs (existant, sans ebony dedans).
+// Un disque où la copie d'ebony qui s'exécute est D:\Source\ebony et où le dossier des programmes est C:\Users\moi\AppData\Local\Programs.
 PROCEDURE EbTestDisqueInstall(sVersion est une chaîne) : cEbSystemeFichiersFictif
 	oDisque est un cEbSystemeFichiersFictif("C:\Projets")
 	oDisque.DefinitInstallation("D:\Source\ebony")
@@ -58,26 +56,6 @@ PROCEDURE scenario_manifeste()
 	dbgVérifieEgalité(tabFichiers[3], "LICENSE", "LICENSE")
 	dbgVérifieEgalité(tabFichiers[4], "README.md", "README.md")
 	dbgVérifieEgalité(EbMarqueurInstallation(), "INSTALLE", "marqueur")
-	tabFacultatifs est un tableau de chaînes = EbDossiersFacultatifs()
-	dbgVérifieEgalité(tabFacultatifs..Occurrence, 1, "un dossier facultatif")
-	dbgVérifieEgalité(tabFacultatifs[1], ".commandes", "points d'entrée réduits par commande")
-FIN
-
-// Les points d'entrée réduits (.commandes) sont copiés quand la source les a, avec leur contenu ; sans eux (un clone), l'installation réussit pareil et n'en crée pas.
-PROCEDURE scenario_dossiers_facultatifs()
-	oAvec est un cEbSystemeFichiersFictif = EbTestDisqueInstall("0.2.0")
-	oAvec.CreeDossier("D:\Source\ebony\.commandes\doctor")
-	oAvec.EcritTexte("D:\Source\ebony\.commandes\doctor\ebony.owl", "entree reduite")
-	oInstallationAvec est un cEbInstallationEbony(oAvec, oAvec)
-	oResAvec          est un cEbEbonyInstalle                   = oInstallationAvec.Execute()
-	sRacineAvec       est une chaîne                            = oResAvec.Racine()
-	dbgVérifieEgalité(oAvec.LitTexte(sRacineAvec + "\.commandes\doctor\ebony.owl"), "entree reduite", ".commandes copié avec son contenu")
-	dbgVérifieEgalité(oAvec.LitTexte(sRacineAvec + "\bin\ebony.cmd"), "lanceur", "le reste est copié comme avant")
-	oSans             est un cEbSystemeFichiersFictif           = EbTestDisqueInstall("0.2.0")
-	oInstallationSans est un cEbInstallationEbony(oSans, oSans)
-	oResSans          est un cEbEbonyInstalle                   = oInstallationSans.Execute()
-	dbgVérifieFaux(oSans.DossierExiste(oResSans.Racine() + "\.commandes"), "sans source, aucun .commandes n'est créé")
-	dbgVérifieEgalité(oSans.LitTexte(oResSans.Racine() + "\bin\ebony.cmd"), "lanceur", "l'installation réussit sans les points d'entrée")
 FIN
 
 // Cas normal : le strict nécessaire est copié dans programmes\ebony\<version>, le reste n'est pas copié, la source est intacte, le marqueur est écrit.

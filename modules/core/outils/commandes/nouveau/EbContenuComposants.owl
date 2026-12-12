@@ -1,7 +1,5 @@
-// app/Composants.owl : le registre des composants de l'application. Un composant vient d'un module (la base de données, par exemple) ; le registre rend la liste de leurs composants déclarés (chacun sait créer son composant : c'est une fabrique de composant, sans rapport avec les fabriques d'entités des seeders), dans l'ordre de démarrage,
-// et le service généré l'appelle dans FinInitialisation. Ainsi le service n'est jamais réécrit quand un module s'ajoute : seul ce fichier l'est, en entier, d'après les modules du projet.
-// Le cœur écrit ces lignes d'après les manifestes (cEbComposantModule), sans connaître aucun module par son nom. Les procédures d'une Collection sont globales en OWL : le nom de la procédure du registre doit être unique
-// dans le projet, d'où le préfixe de l'identifiant (AppBoutique donne AppBoutiqueComposantsDeclares ; jusqu'à la 0.1.5, AppBoutiqueFabriques) ; un appel qualifié Collection.Procedure() n'existe pas (mesuré : « Variable inconnue » à l'exécution, pas à owl --check).
+// app/Composants.owl : le registre des composants de l'application, écrit d'après les manifestes des modules du projet.
+// Le service l'appelle dans FinInitialisation ; le nom de la procédure porte l'identifiant du projet (AppBoutiqueComposantsDeclares).
 EbContenuComposants est une CollectionDeProcédures
 
 	// Le nom de la Collection du registre : l'identifiant du projet suivi de « Composants ».
@@ -9,23 +7,33 @@ EbContenuComposants est une CollectionDeProcédures
 		RENVOYER sIdentifiant + "Composants"
 	FIN
 
-	// Le nom de la procédure du registre : l'identifiant du projet suivi de « ComposantsDeclares ». C'est ce que le service appelle.
+	// Le nom de la procédure du registre : l'identifiant suivi de « ComposantsDeclares ».
 	PROCEDURE EbNomComposantsDeclares(sIdentifiant est une chaîne) : chaîne
 		RENVOYER sIdentifiant + "ComposantsDeclares"
 	FIN
 
-	// L'ANCIEN nom de cette procédure (jusqu'à la 0.1.5) : l'identifiant suivi de « Fabriques ». Les projets créés avant le renommage l'appellent encore : ebony le reconnaît et le garde (voir EbRegistreAncien).
+	// L'ancien nom de cette procédure (jusqu'à la 0.1.5) : l'identifiant suivi de « Fabriques ».
 	PROCEDURE EbNomFabriques(sIdentifiant est une chaîne) : chaîne
 		RENVOYER sIdentifiant + "Fabriques"
 	FIN
 
-	// Vrai si le texte d'un app/Composants.owl existant est de l'ancienne forme (procédure « <identifiant>Fabriques() »). « ebony add » le réécrit alors dans cette forme : le service du projet appelle encore ce nom.
+	// Le dossier du registre d'un projet : « start », ou « app » pour un projet ancien dont le registre y reste.
+	PROCEDURE EbDossierRegistre(oSysteme est un iEbSystemeFichiers, sLancement est une chaîne) : chaîne
+		SI oSysteme.FichierExiste(EbJointChemin(EbJointChemin(sLancement, "start"), "Composants.owl")) ALORS
+			RENVOYER "start"
+		FIN
+		SI oSysteme.FichierExiste(EbJointChemin(EbJointChemin(sLancement, "app"), "Composants.owl")) ALORS
+			RENVOYER "app"
+		FIN
+		RENVOYER "start"
+	FIN
+
+	// Vrai si le texte d'un registre existant est de l'ancienne forme (« <identifiant>Fabriques() »).
 	PROCEDURE EbRegistreAncien(sTexte est une chaîne, sIdentifiant est une chaîne) : booléen
 		RENVOYER Position(sTexte, EbNomFabriques(sIdentifiant) + "()") > 0
 	FIN
 
-	// L'argument d'une fabrique pour une source nommée par le manifeste : le texte OWL qui le donne. « base.fournisseur » est le fournisseur de base noté dans ebony.conf, entre guillemets.
-	// Lève (22) pour une autre source : le lecteur de manifeste ne les laisse pas passer, ceci en est la seconde garde.
+	// Le texte OWL de l'argument d'une fabrique pour une source nommée. Lève (22) pour une source inconnue.
 	PROCEDURE EbArgumentComposant(sSource est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
 		SI sSource = "base.fournisseur" ALORS
 			RENVOYER Caract(34) + oOptions.BaseDonnees() + Caract(34)
@@ -34,7 +42,7 @@ EbContenuComposants est une CollectionDeProcédures
 		RENVOYER ""
 	FIN
 
-	// La ligne OWL qui crée la fabrique d'un composant : « oComposant1 est un cEbServiceBase("<fournisseur>") ». nRang est son rang (1 pour le premier). Les arguments suivent l'ordre des sources du manifeste.
+	// La ligne OWL qui crée la fabrique d'un composant ; nRang est son rang (1 pour le premier).
 	PROCEDURE EbLigneCreationComposant(oComposant est un cEbComposantModule, nRang est un entier, oOptions est un cEbOptionsProjet) : chaîne
 		sArguments est une chaîne = ""
 		POUR TOUT sSource DE oComposant.Sources()
@@ -46,13 +54,12 @@ EbContenuComposants est une CollectionDeProcédures
 		RENVOYER "oComposant" + nRang + " est un " + oComposant.Fabrique() + "(" + sArguments + ")"
 	FIN
 
-	// Le texte de app/Composants.owl d'un projet. tabComposants : les cEbComposantModule des modules du projet, dans l'ordre de démarrage (aucun pour un projet slim : la procédure rend alors une liste vide).
+	// Le texte de app/Composants.owl ; tabComposants : les composants des modules, dans l'ordre de démarrage.
 	PROCEDURE EbContenuComposants(sIdentifiant est une chaîne, tabComposants est un tableau, oOptions est un cEbOptionsProjet) : chaîne
 		RENVOYER EbContenuComposantsForme(sIdentifiant, tabComposants, oOptions, Faux)
 	FIN
 
-	// Idem, dans la forme demandée : bAncienne vrai = la forme de la 0.1.5 et avant (procédure « …Fabriques », tableau « tabFabriques », commentaire d'alors), octet pour octet : « ebony add » compare un registre existant à ce texte pour savoir
-	// s'il est encore tel qu'ebony l'avait écrit. Faux = la forme actuelle (procédure « …ComposantsDeclares »).
+	// Idem dans la forme demandée : bAncienne vrai donne la forme de la 0.1.5 et avant, octet pour octet.
 	PROCEDURE EbContenuComposantsForme(sIdentifiant est une chaîne, tabComposants est un tableau, oOptions est un cEbOptionsProjet, bAncienne est un booléen) : chaîne
 		sNomProcedure est une chaîne = EbNomComposantsDeclares(sIdentifiant)
 		sNomTableau   est une chaîne = "tabComposants"

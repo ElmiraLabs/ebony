@@ -1,0 +1,99 @@
+// Tests de cEbLectureContexte : les méthodes qu'un manifeste ajoute au contexte, lues sans disque ; une entrée invalide lève (22).
+
+// La lecture d'un manifeste : cEbLectureContexte a des méthodes d'instance.
+PROCEDURE EbTestFragmentsContexte(sTexte est une chaîne, sChemin est une chaîne, sModule est une chaîne) : tableau
+	oLecture est un cEbLectureContexte
+	RENVOYER oLecture.Fragments(sTexte, sChemin, sModule)
+FIN
+
+// Lance la lecture et rend « code|message » si elle lève, ou « » si elle réussit.
+PROCEDURE EbTestRefusContexte(sTexte est une chaîne) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		tabFragments est un tableau = EbTestFragmentsContexte(sTexte, "essai.json", "essai")
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+PROCEDURE EbTestContexteContient(sTexte est une chaîne, sMorceau est une chaîne) : booléen
+	RENVOYER Taille(Remplace(sTexte, sMorceau, "")) < Taille(sTexte)
+FIN
+
+// Une méthode complète : nom, paramètres, retour, dépendances et deux lignes de corps sont lus, avec le nom du module.
+PROCEDURE scenario_lit_une_methode_complete()
+	sTexte       est une chaîne = `{ "nom": "essai", "contexte": [ { "nom": "Valide", "parametres": "oSchema est un cEbSchema, bPartiel est un booléen = Faux", "retour": "Structure", "dependances": ["poincon"], "lignes": ["EbPoinconExigeJson(:LitEntete(\"Content-Type\"))", "RENVOYER 1"] } ] }`
+	tabFragments est un tableau = EbTestFragmentsContexte(sTexte, "essai.json", "essai")
+	dbgVérifieEgalité(tabFragments..Occurrence, 1, "une méthode")
+	oFragment est un cEbFragmentContexte = tabFragments[1]
+	dbgVérifieEgalité(oFragment.Module(), "essai", "le module")
+	dbgVérifieEgalité(oFragment.Nom(), "Valide", "le nom")
+	dbgVérifieEgalité(oFragment.Parametres(), "oSchema est un cEbSchema, bPartiel est un booléen = Faux", "les paramètres")
+	dbgVérifieEgalité(oFragment.TypeRendu(), "Structure", "le retour")
+	dbgVérifieEgalité(oFragment.Dependances()..Occurrence, 1, "une dépendance")
+	dbgVérifieEgalité(oFragment.Dependances()[1], "poincon", "la dépendance")
+	dbgVérifieEgalité(oFragment.Lignes()..Occurrence, 2, "deux lignes")
+	dbgVérifieEgalité(oFragment.Lignes()[2], "RENVOYER 1", "la seconde ligne")
+FIN
+
+// Une méthode minimale : sans paramètres, retour ni dépendances, elle a des valeurs vides ; l'ordre du manifeste est gardé.
+PROCEDURE scenario_methode_minimale_et_ordre()
+	sTexte       est une chaîne = `{ "contexte": [ { "nom": "Un", "lignes": ["RENVOYER 1"] }, { "nom": "Deux", "lignes": ["RENVOYER 2"] } ] }`
+	tabFragments est un tableau = EbTestFragmentsContexte(sTexte, "essai.json", "essai")
+	dbgVérifieEgalité(tabFragments..Occurrence, 2, "deux méthodes")
+	oUn est un cEbFragmentContexte = tabFragments[1]
+	dbgVérifieEgalité(oUn.Parametres(), "", "pas de paramètres")
+	dbgVérifieEgalité(oUn.TypeRendu(), "", "pas de retour")
+	dbgVérifieEgalité(oUn.Dependances()..Occurrence, 0, "pas de dépendance")
+	oDeux est un cEbFragmentContexte = tabFragments[2]
+	dbgVérifieEgalité(oDeux.Nom(), "Deux", "l'ordre est gardé")
+FIN
+
+// Un manifeste sans « contexte » n'ajoute aucune méthode, et une liste vide non plus.
+PROCEDURE scenario_sans_contexte_rien()
+	dbgVérifieEgalité(EbTestFragmentsContexte(`{ "nom": "essai" }`, "essai.json", "essai")..Occurrence, 0, "pas de membre")
+	dbgVérifieEgalité(EbTestFragmentsContexte(`{ "contexte": [] }`, "essai.json", "essai")..Occurrence, 0, "liste vide")
+FIN
+
+// Un manifeste qui n'est pas du JSON, ou un « contexte » qui n'est pas une liste : 22.
+PROCEDURE scenario_manifeste_ou_liste_invalide()
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte("pas du json"), 3), "22|", "JSON invalide : 22")
+	sListe est une chaîne = EbTestRefusContexte(`{ "contexte": { "nom": "Valide" } }`)
+	dbgVérifieEgalité(Gauche(sListe, 3), "22|", "un objet au lieu d'une liste : 22")
+	dbgVérifieEgalité(EbTestContexteContient(sListe, "contexte"), Vrai, "le message nomme le membre")
+FIN
+
+// Le nom : obligatoire, PascalCase ASCII, jamais un mot réservé d'OWL.
+PROCEDURE scenario_nom_refuse()
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "nom absent : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "valide", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "minuscule initiale : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Vali-de", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "tiret : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Lit é", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "accent et espace : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Liste", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "mot réservé : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": 12, "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "nom qui n'est pas un texte : 22")
+FIN
+
+// Un nom déclaré deux fois dans le même module est refusé et nommé.
+PROCEDURE scenario_nom_en_double_refuse()
+	sRes est une chaîne = EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "lignes": ["RENVOYER 1"] }, { "nom": "Valide", "lignes": ["RENVOYER 2"] } ] }`)
+	dbgVérifieEgalité(Gauche(sRes, 3), "22|", "doublon : 22")
+	dbgVérifieEgalité(EbTestContexteContient(sRes, "Valide"), Vrai, "le message nomme la méthode")
+FIN
+
+// Le corps : obligatoire, une liste non vide de textes, sans saut de ligne (il écrirait une instruction non validée).
+PROCEDURE scenario_corps_refuse()
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide" } ] }`), 3), "22|", "corps absent : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "lignes": [] } ] }`), 3), "22|", "corps vide : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "lignes": "RENVOYER 1" } ] }`), 3), "22|", "corps en texte : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "lignes": [1] } ] }`), 3), "22|", "ligne qui n'est pas un texte : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "lignes": ["RENVOYER 1\nRENVOYER 2"] } ] }`), 3), "22|", "saut de ligne dans une ligne : 22")
+FIN
+
+// Les paramètres, le retour : sur une seule ligne. Les dépendances : des noms de module.
+PROCEDURE scenario_parametres_retour_dependances_refuses()
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "parametres": "a\nb", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "paramètres sur deux lignes : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "retour": "a\nb", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "retour sur deux lignes : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "dependances": ["Poin Con"], "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "dépendance qui n'est pas un nom de module : 22")
+	dbgVérifieEgalité(Gauche(EbTestRefusContexte(`{ "contexte": [ { "nom": "Valide", "dependances": "poincon", "lignes": ["RENVOYER 1"] } ] }`), 3), "22|", "dépendances en texte : 22")
+FIN

@@ -1,0 +1,13 @@
+// Les noms propres à « ebony make controller ». Fonctions pures.
+EbNomControleur est une CollectionDeProcédures
+
+	// Le nom de la classe : « cControleur » + le nom en majuscules initiales (Client rend cControleurClient).
+	PROCEDURE EbClasseControleur(sPascal est une chaîne) : chaîne
+		RENVOYER "cControleur" + sPascal
+	FIN
+
+	// Le fichier du contrôleur, relatif au projet : app/http/Controleur<Nom>.owl.
+	PROCEDURE EbCheminControleur(sPascal est une chaîne) : chaîne
+		RENVOYER "app/http/Controleur" + sPascal + ".owl"
+	FIN
+FIN

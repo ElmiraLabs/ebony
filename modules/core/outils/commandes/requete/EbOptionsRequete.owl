@@ -1,10 +1,8 @@
-// Lecture des arguments de « ebony request <METHODE> <chemin> [--header "Nom: valeur"]... [--body texte] [--url http://hote:port | --port N] [--json] » : fonctions pures,
-// testées dans tests/unitaires/commandes/requete/. Les options avec valeur s'écrivent « --port 9000 » ou « --port=9000 » ; --header peut être répété.
-// Ici SEULS les arguments commençant par « -- » sont des options : le chemin commence par « / » et reste donc un argument (EbAnalyseArgumentsNew, lui, ignore « / »).
-// Toute erreur est une exception de code 25 (usage incorrect, code de sortie 2).
+// Lecture des arguments de « ebony request <METHODE> <chemin> [--header] [--body] [--url | --port] [--json] ». Fonctions pures.
+// Seuls les arguments qui commencent par « -- » sont des options ; --header peut être répété. Toute erreur est de code 25.
 EbOptionsRequete est une CollectionDeProcédures
 
-	// Service joint par défaut : celui d'« owl serve » sans option (mesuré : 127.0.0.1:8080).
+	// Le service joint par défaut : celui d'« owl serve ».
 	PROCEDURE EbUrlBaseParDefaut() : chaîne
 		RENVOYER "http://127.0.0.1:8080"
 	FIN
@@ -14,7 +12,7 @@ EbOptionsRequete est une CollectionDeProcédures
 		RENVOYER "GET|POST|PUT|DELETE|PATCH|HEAD"
 	FIN
 
-	// Vrai si le texte ne contient ni caractère de commande (code inférieur à 32) ni code 127 : pas de saut de ligne qui permettrait d'injecter un en-tête.
+	// Vrai si le texte ne contient aucun caractère de commande, pour interdire d'injecter un en-tête.
 	PROCEDURE EbSansCaractereDeCommande(sTexte est une chaîne) : booléen
 		POUR i = 1 À Taille(sTexte)
 			nCode est un entier = Asc(Milieu(sTexte, i, 1))
@@ -80,7 +78,7 @@ EbOptionsRequete est une CollectionDeProcédures
 		RENVOYER EbUrlBaseParDefaut()
 	FIN
 
-	// Lit les arguments qui suivent « request » et rend la requête à envoyer. Avec un corps et sans en-tête Content-Type, le type est application/json (l'API d'ebony est une API JSON).
+	// Lit les arguments qui suivent « request ». Avec un corps et sans Content-Type, le type est application/json.
 	PROCEDURE EbAnalyseArgumentsRequete(tabArgs est un tableau de chaînes) : cEbDemandeHttp
 		sMethode      est une chaîne            = ""
 		sChemin       est une chaîne            = ""
@@ -92,7 +90,7 @@ EbOptionsRequete est une CollectionDeProcédures
 		nPositionnels est un entier             = 0
 		bSaute        est un booléen            = Faux
 		bCorps        est un booléen            = Faux
-		// Déclarées ici et non dans la branche « --header » : OWL 1.6.0 corrompt les variables locales quand une variable est déclarée dans un CAS non exécuté (repros-owl/selon-declaration-dans-branche-non-executee).
+		// Déclarées avant le SELON, jamais dans une branche.
 		nDeuxPoints   est un entier  = 0
 		sNomEntete    est une chaîne = ""
 		sValeurEntete est une chaîne = ""

@@ -1,0 +1,44 @@
+// Lanceur de programmes réel, avec ExécuteCommande d'OWL.
+cEbProgrammesReels est une Classe implemente iEbProgrammes
+
+	// Cherche owl à côté du binaire en cours (fRepExe), puis dans le PATH.
+	PROCEDURE PUBLIQUE Trouve(sNom est une chaîne) : chaîne
+		sPath est une chaîne = SysVariableEnvironnement("Path")
+		SI sPath = "" ALORS
+			sPath = SysVariableEnvironnement("PATH")
+		FIN
+		sSeparateur est une chaîne = ":"
+		sFichier    est une chaîne = sNom
+		SI Position(sPath, ";") > 0 ALORS
+			sSeparateur = ";"
+			sFichier    = sNom + ".exe"
+		FIN
+		sTrouve est une chaîne = :CheminDans(fRepExe(), sFichier)
+		SI sTrouve <> "" ALORS
+			RENVOYER sTrouve
+		FIN
+		tabDossiers est un tableau de chaînes = ChaîneDécoupe(sPath, sSeparateur)
+		POUR TOUT sDossier DE tabDossiers
+			SI sTrouve = "" ET Taille(sDossier) > 0 ALORS
+				sTrouve = :CheminDans(sDossier, sFichier)
+			FIN
+		FIN
+		RENVOYER sTrouve
+	FIN
+
+	PROCEDURE PUBLIQUE Lance(sProgramme est une chaîne, tabArguments est un tableau de chaînes) : cEbResultatProgramme
+		oRendu est une CommandeRésultat = ExécuteCommande(sProgramme, tabArguments)
+
+		oResultat est un cEbResultatProgramme(oRendu..Succès, oRendu..CodeRetour, oRendu..Sortie, oRendu..SortieErreur)
+		RENVOYER oResultat
+	FIN
+
+	// Le chemin du fichier dans ce dossier, ou "" s'il n'y existe pas.
+	PROCEDURE CheminDans(sDossier est une chaîne, sFichier est une chaîne) : chaîne
+		sCandidat est une chaîne = EbJointChemin(sDossier, sFichier)
+		SI fFichierExiste(EbCheminDuSysteme(sCandidat)) ALORS
+			RENVOYER sCandidat
+		FIN
+		RENVOYER ""
+	FIN
+FIN

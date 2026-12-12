@@ -1,0 +1,101 @@
+// Doubles de test : des gestionnaires et des middlewares (des procédures passées comme valeurs, sans fermeture) qui notent leur passage dans cEbTestTraceHttp.
+EbTestGestionnairesHttp est une CollectionDeProcédures
+	// Note un passage dans la trace ; le contrôleur de test passe par cette procédure de Collection.
+	PROCEDURE EbTestNote(sTexte est une chaîne)
+		cEbTestTraceHttp.Note(sTexte)
+	FIN
+
+	// Un middleware qui entoure la suite : « A> … <A ».
+	PROCEDURE EbTestMiddlewareA(oC est un cEbContexte)
+		EbTestNote("A>")
+		oC.Suivant()
+		EbTestNote("<A")
+	FIN
+
+	PROCEDURE EbTestMiddlewareB(oC est un cEbContexte)
+		EbTestNote("B>")
+		oC.Suivant()
+		EbTestNote("<B")
+	FIN
+
+	// Un middleware qui refuse : il répond 401 sans appeler Suivant, donc la route n'est jamais atteinte.
+	PROCEDURE EbTestMiddlewareRefuse(oC est un cEbContexte)
+		cEbTestTraceHttp.Note("refus;")
+		oC.Arrête(401, `{"code":"non_autorise"}`)
+	FIN
+
+	// Un middleware qui lit ses paramètres : « param=<limite>|<autre>; ».
+	PROCEDURE EbTestMiddlewareParam(oC est un cEbContexte)
+		cEbTestTraceHttp.Note("param=" + oC.ParamMiddleware("limite") + "|" + oC.ParamMiddleware("autre") + ";")
+		oC.Suivant()
+	FIN
+
+	// La route : note « route; » et répond « fin ».
+	PROCEDURE EbTestRoute(oC est un cEbContexte)
+		cEbTestTraceHttp.Note("route;")
+		oC.EcritTexte("fin")
+	FIN
+
+	// ---- les erreurs et le contexte courant
+
+	// Une route qui lève une erreur du client : 403.
+	PROCEDURE EbTestLeve403(oC est un cEbContexte)
+		oC.PoseDonnee("avant", "403")
+		ExceptionDéclenche(403, "Interdit")
+	FIN
+
+	// Une route qui lève l'erreur dont le code est dans l'adresse (« erreur/:code ») : « echec <code> ».
+	PROCEDURE EbTestLeveCode(oC est un cEbContexte)
+		nCode est un entier = oC.LitParam("code")
+		ExceptionDéclenche(nCode, "echec " + nCode)
+	FIN
+
+	// Une route qui lève un 422 avec le détail du Poinçon (cEbDetailErreur) : la réponse standard doit le reprendre.
+	PROCEDURE EbTestLeve422(oC est un cEbContexte)
+		oC.PoseDonnee("avant", "422")
+		cEbDetailErreur.Pose("Champ obligatoire absent : nom.", `[{"champ":"nom","regle":"obligatoire","message":"Champ obligatoire absent : nom."}]`)
+		ExceptionDéclenche(422, "Champ obligatoire absent : nom.")
+	FIN
+
+	// Une route qui plante sans code HTTP (division par zéro) : une erreur du serveur, dont le message ne doit pas sortir.
+	PROCEDURE EbTestPlante(oC est un cEbContexte)
+		nZero     est un entier = 0
+		nResultat est un entier = 10 / nZero
+		oC.EcritTexte("jamais")
+	FIN
+
+	// Un gestionnaire par code (GereCode) : « theiere : <message> ».
+	PROCEDURE EbTestGestionCode(oC est un cEbContexte, sMessage est une chaîne)
+		oC.Statut(418).EcritTexte("theiere : " + sMessage)
+	FIN
+
+	// Le gestionnaire global (GereGlobal) : « global:<code>:<message>:<info> » avec ce qu'il a reçu.
+	PROCEDURE EbTestGestionGlobale(oC est un cEbContexte, nCode est un entier, sMessage est une chaîne, sInfo est une chaîne)
+		oC.Statut(299).EcritTexte("global:" + nCode + ":" + sMessage + ":" + sInfo)
+	FIN
+
+	// Le rapport : « rapport:<code>:<méthode>[:<message>]; » dans la trace ; le message n'est noté que pour un code HTTP, la pile jamais.
+	PROCEDURE EbTestRapporte(oC est un cEbContexte, nCode est un entier, sMessage est une chaîne, sPile est une chaîne)
+		sDetail est une chaîne = Gauche(sPile, 0)
+		SI nCode > 0 ALORS
+			sDetail = sDetail + ":" + sMessage
+		FIN
+		EbTestNote("rapport:" + nCode + ":" + oC.LaMethode() + sDetail + ";")
+	FIN
+
+	// Une route qui lit le contexte courant du routeur : « courant=<méthode> ».
+	PROCEDURE EbTestCourant(oC est un cEbContexte)
+		oC.EcritTexte("courant=" + cEbRouteur.Courant().LaMethode())
+	FIN
+
+	// ---- des fichiers de routes (appelés par Groupe)
+
+	PROCEDURE EbTestDeclareApi()
+		cEbRouteur.Get("ping", EbTestRoute).Nomme("api.ping")
+		cEbRouteur.Groupe("v1", EbTestDeclareV1)
+	FIN
+
+	PROCEDURE EbTestDeclareV1()
+		cEbRouteur.Get("clients/:id", EbTestRoute).Nomme("api.v1.clients")
+	FIN
+FIN

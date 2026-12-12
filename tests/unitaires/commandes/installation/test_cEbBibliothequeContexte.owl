@@ -1,0 +1,128 @@
+// Tests du contexte de requête assemblé par cEbBibliothequeInstallee, avec un faux disque.
+
+// Un disque où ebony est installé dans D:\ebony : le cœur, auth et poincon (chacun avec une méthode de contexte) ; le projet a un ebony/ vide.
+PROCEDURE EbTestDisqueContexte() : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
+	oDisque.DefinitInstallation("D:\ebony")
+	oDisque.CreeDossier("D:\ebony\modules\core\execution\http")
+	oDisque.EcritTexte("D:\ebony\modules\core\execution\VERSION", "0.1.0" + Caract(10))
+	oDisque.EcritTexte("D:\ebony\modules\core\execution\http\cEbContexte.owl", EbTestBaseDuCoeur())
+	oDisque.CreeDossier("D:\ebony\modules\poincon\execution\modules")
+	oDisque.EcritTexte("D:\ebony\modules\poincon\execution\modules\poincon.json", `{ "nom": "poincon", "contexte": [ { "nom": "Valide", "retour": "Structure", "lignes": ["RENVOYER 1"] } ] }`)
+	oDisque.CreeDossier("D:\ebony\modules\auth\execution\modules")
+	oDisque.EcritTexte("D:\ebony\modules\auth\execution\modules\auth.json", `{ "nom": "auth", "contexte": [ { "nom": "Identite", "lignes": ["RENVOYER"] } ] }`)
+	oDisque.CreeDossier("C:\Projets\mon-app\ebony")
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestMarqueurBiblio() : chaîne
+	oAssemblage est un cEbAssemblageContexte
+	RENVOYER oAssemblage.Marqueur()
+FIN
+
+// Le contexte du cœur : une méthode puis le marqueur, avant le FIN de la classe.
+PROCEDURE EbTestBaseDuCoeur() : chaîne
+	sBase est une chaîne = "cEbContexte est une Classe" + Caract(10)
+	sBase += Caract(9) + "PROCEDURE PUBLIQUE LaMethode() : chaîne" + Caract(10)
+	sBase += Caract(9) + Caract(9) + `RENVOYER "GET"` + Caract(10)
+	sBase += Caract(9) + "FIN" + Caract(10)
+	sBase += Caract(10)
+	sBase += Caract(9) + EbTestMarqueurBiblio() + Caract(10)
+	sBase += "FIN" + Caract(10)
+	RENVOYER sBase
+FIN
+
+PROCEDURE EbTestContientContexte(sTexte est une chaîne, sMorceau est une chaîne) : booléen
+	RENVOYER Taille(Remplace(sTexte, sMorceau, "")) < Taille(sTexte)
+FIN
+
+// Compte les occurrences d'un morceau.
+PROCEDURE EbTestNombreContexte(sTexte est une chaîne, sMorceau est une chaîne) : entier
+	RENVOYER (Taille(sTexte) - Taille(Remplace(sTexte, sMorceau, ""))) / Taille(sMorceau)
+FIN
+
+// Sans module qui ajoute au contexte, la copie rend le fichier du cœur INTACT.
+PROCEDURE scenario_sans_methode_de_contexte_le_fichier_du_coeur_est_intact()
+	oDisque    est un cEbSystemeFichiersFictif          = EbTestDisqueContexte()
+	oInstallee est un cEbBibliothequeInstallee(oDisque)
+	tabAucun   est un tableau de chaînes
+	oInstallee.Choisit(tabAucun)
+	oInstallee.Copie(oDisque, "C:\Projets\mon-app\ebony")
+	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\mon-app\ebony\http\cEbContexte.owl") = EbTestBaseDuCoeur(), Vrai, "octet pour octet")
+FIN
+
+// Avec auth et poincon, la copie assemble : les méthodes des deux modules, par ordre alphabétique des modules, après le marqueur.
+PROCEDURE scenario_la_copie_assemble_les_methodes_des_modules()
+	oDisque    est un cEbSystemeFichiersFictif          = EbTestDisqueContexte()
+	oInstallee est un cEbBibliothequeInstallee(oDisque)
+	oInstallee.Copie(oDisque, "C:\Projets\mon-app\ebony")
+	sRes est une chaîne = oDisque.LitTexte("C:\Projets\mon-app\ebony\http\cEbContexte.owl")
+	dbgVérifieEgalité(EbTestContientContexte(sRes, "PROCEDURE PUBLIQUE LaMethode()"), Vrai, "la base est là")
+	dbgVérifieEgalité(EbTestContientContexte(sRes, "PROCEDURE PUBLIQUE Valide() : Structure"), Vrai, "la méthode de poincon")
+	dbgVérifieEgalité(EbTestContientContexte(sRes, "PROCEDURE PUBLIQUE Identite()"), Vrai, "la méthode d'auth")
+	dbgVérifieEgalité(Position(sRes, "Identite") < Position(sRes, "Valide"), Vrai, "auth avant poincon : ordre alphabétique des modules")
+	dbgVérifieEgalité(Position(sRes, "Identite") > Position(sRes, EbTestMarqueurBiblio()), Vrai, "après le marqueur")
+	dbgVérifieEgalité(oDisque.LitTexte("D:\ebony\modules\core\execution\http\cEbContexte.owl") = EbTestBaseDuCoeur(), Vrai, "le fichier de l'installation n'est pas touché")
+FIN
+
+// Un projet qui n'a pas choisi poincon n'a pas sa méthode : l'appel serait une erreur de compilation.
+PROCEDURE scenario_seuls_les_modules_du_projet_comptent()
+	oDisque    est un cEbSystemeFichiersFictif          = EbTestDisqueContexte()
+	oInstallee est un cEbBibliothequeInstallee(oDisque)
+	tabChoix   est un tableau de chaînes
+	TableauAjoute(tabChoix, "auth")
+	oInstallee.Choisit(tabChoix)
+	oInstallee.Copie(oDisque, "C:\Projets\mon-app\ebony")
+	sRes est une chaîne = oDisque.LitTexte("C:\Projets\mon-app\ebony\http\cEbContexte.owl")
+	dbgVérifieEgalité(EbTestContientContexte(sRes, "Identite"), Vrai, "auth est là")
+	dbgVérifieEgalité(EbTestContientContexte(sRes, "Valide"), Faux, "poincon n'y est pas")
+FIN
+
+// Un ajout après coup (« ebony add ») réassemble depuis la base : un fichier déjà assemblé n'est jamais complété (pas de doublon).
+PROCEDURE scenario_reassemble_depuis_la_base_sans_doublon()
+	oDisque est un cEbSystemeFichiersFictif          = EbTestDisqueContexte()
+	oAvant  est un cEbBibliothequeInstallee(oDisque)
+	tabAuth est un tableau de chaînes
+	TableauAjoute(tabAuth, "auth")
+	oAvant.Choisit(tabAuth)
+	oAvant.Copie(oDisque, "C:\Projets\mon-app\ebony")
+	oApres     est un cEbBibliothequeInstallee(oDisque)
+	tabLesDeux est un tableau de chaînes
+	TableauAjoute(tabLesDeux, "auth")
+	TableauAjoute(tabLesDeux, "poincon")
+	oApres.Choisit(tabLesDeux)
+	oApres.AssembleContexte(oDisque, "C:\Projets\mon-app\ebony")
+	sRes est une chaîne = oDisque.LitTexte("C:\Projets\mon-app\ebony\http\cEbContexte.owl")
+	dbgVérifieEgalité(EbTestNombreContexte(sRes, "PROCEDURE PUBLIQUE Identite()"), 1, "auth une seule fois")
+	dbgVérifieEgalité(EbTestNombreContexte(sRes, "PROCEDURE PUBLIQUE Valide()"), 1, "poincon une seule fois")
+	dbgVérifieEgalité(EbTestNombreContexte(sRes, "PROCEDURE PUBLIQUE LaMethode()"), 1, "la base une seule fois")
+FIN
+
+// Deux modules qui ajoutent le même nom : 28 à la vérification, qui n'écrit rien.
+PROCEDURE scenario_conflit_de_nom_leve_28_sans_rien_ecrire()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueContexte()
+	oDisque.EcritTexte("D:\ebony\modules\auth\execution\modules\auth.json", `{ "nom": "auth", "contexte": [ { "nom": "VALIDE", "lignes": ["RENVOYER"] } ] }`)
+	oInstallee est un cEbBibliothequeInstallee(oDisque)
+	sCode      est une chaîne                           = ""
+	QUAND EXCEPTION DANS
+		oInstallee.VerifieContexte()
+	FAIRE
+		sCode = ExceptionInfo(errCode)
+	FIN
+	dbgVérifieEgalité(sCode, "28", "conflit : 28")
+	dbgVérifieEgalité(oDisque.FichierExiste("C:\Projets\mon-app\ebony\http\cEbContexte.owl"), Faux, "rien n'est écrit")
+FIN
+
+// Une entrée « contexte » invalide dans un manifeste : 22, la copie s'arrête avant d'écrire le contexte.
+PROCEDURE scenario_manifeste_de_contexte_invalide_leve_22()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueContexte()
+	oDisque.EcritTexte("D:\ebony\modules\poincon\execution\modules\poincon.json", `{ "contexte": [ { "nom": "valide", "lignes": ["RENVOYER 1"] } ] }`)
+	oInstallee est un cEbBibliothequeInstallee(oDisque)
+	sCode      est une chaîne                           = ""
+	QUAND EXCEPTION DANS
+		tabFragments est un tableau = oInstallee.FragmentsContexte()
+	FAIRE
+		sCode = ExceptionInfo(errCode)
+	FIN
+	dbgVérifieEgalité(sCode, "22", "nom en minuscule : 22")
+FIN

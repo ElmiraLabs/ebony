@@ -1,4 +1,4 @@
-// Ce que l'utilisateur a demandé à « ebony new » : le nom libre du projet et les choix (type, base, authentification). Objet valeur immuable, rempli par le constructeur.
+// Ce que l'utilisateur a demandé à « ebony new » : le nom libre du projet et les choix. Valeur immuable.
 cEbDemandeNew est une Classe
 PRIVÉ
 	sNom     est une chaîne          = ""
@@ -6,7 +6,7 @@ PRIVÉ
 
 	PROCEDURE Constructeur(Nom est une chaîne, Options est un cEbOptionsProjet)
 		:sNom = Nom
-		:oOptions = Options
+		:oOptions <- Options
 	FIN
 
 	// Le nom du projet, vide si l'utilisateur n'en a pas donné.

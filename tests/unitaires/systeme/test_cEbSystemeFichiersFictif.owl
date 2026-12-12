@@ -1,5 +1,4 @@
-// Tests du faux disque (cEbSystemeFichiersFictif) : il doit se comporter comme le vrai (dossier parent exigé, copie qui exige sa source...),
-// sinon les tests des commandes qui l'utilisent ne prouveraient rien.
+// Tests du faux disque : il doit se comporter comme le vrai (dossier parent exigé, copie qui exige sa source), sinon les tests qui l'utilisent ne prouvent rien.
 
 // Écrire un fichier exige que le dossier parent existe.
 PROCEDURE scenario_ecriture_exige_le_parent()

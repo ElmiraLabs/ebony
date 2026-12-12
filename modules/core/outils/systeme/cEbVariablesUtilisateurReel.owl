@@ -1,0 +1,34 @@
+// Variables d'environnement de l'utilisateur, lues et écrites dans le registre Windows (HKEY_CURRENT_USER\Environment).
+cEbVariablesUtilisateurReel est une Classe implemente iEbVariablesUtilisateur
+PRIVÉ
+	sCle est une chaîne = "HKEY_CURRENT_USER\Environment"
+
+	PROCEDURE PUBLIQUE Genre(sNom est une chaîne) : chaîne
+		sType est une chaîne = RegistreTypeValeur(:sCle, sNom)
+		SI sType = "" ALORS
+			RENVOYER "absente"
+		FIN
+		SI sType = registreTypeChaîne ALORS
+			RENVOYER "simple"
+		FIN
+		SI sType = registreTypeChaîneEnv ALORS
+			RENVOYER "extensible"
+		FIN
+		RENVOYER "autre"
+	FIN
+
+	PROCEDURE PUBLIQUE Lit(sNom est une chaîne) : chaîne
+		SI :Genre(sNom) = "absente" ALORS
+			RENVOYER ""
+		FIN
+		sValeur est une chaîne = RegistreLit(:sCle, sNom)
+		RENVOYER sValeur
+	FIN
+
+	// Lève une exception si l'écriture échoue.
+	PROCEDURE PUBLIQUE Ecrit(sNom est une chaîne, sValeur est une chaîne)
+		SI PAS RegistreEcrit(:sCle, sNom, sValeur) ALORS
+			ExceptionDéclenche(61, "écriture impossible dans le registre : " + ErreurInfo())
+		FIN
+	FIN
+FIN

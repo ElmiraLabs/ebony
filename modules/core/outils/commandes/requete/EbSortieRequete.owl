@@ -1,6 +1,5 @@
-// Ce que « ebony request » affiche : le texte lisible et l'objet JSON de --json (lu par les outils, un IDE par exemple, pour rejouer une requête). Fonctions pures, testées dans tests/unitaires/commandes/requete/.
-// Format de --json : { "ok": true, "status": 200, "reason": "OK", "headers": { "Nom": "valeur" }, "body": "...", "ms": 12 }. Un 404 ou un 500 donne aussi ok=true : la requête a abouti.
-// En cas d'absence de réponse : { "ok": false, "error": ... } et le code de sortie 1 (voir EbSignaleEchec).
+// Ce que « ebony request » affiche : le texte lisible et l'objet JSON de --json. Fonctions pures.
+// JSON : { "ok", "status", "reason", "headers", "body", "ms" } ; un 404 ou 500 donne aussi ok=true. Sans réponse : { "ok": false, "error" }.
 EbSortieRequete est une CollectionDeProcédures
 
 	// Le texte : une ligne d'état, les en-têtes « Nom: valeur », une ligne vide, puis le corps tel que reçu.
@@ -16,7 +15,7 @@ EbSortieRequete est une CollectionDeProcédures
 		RENVOYER sTexte
 	FIN
 
-	// L'objet JSON : une seule ligne, rien d'autre sur la sortie. Le corps est une chaîne (échappée), même quand il est lui-même du JSON.
+	// L'objet JSON sur une ligne ; le corps est une chaîne échappée.
 	PROCEDURE EbJsonReponse(oReponse est un cEbReponseHttp) : chaîne
 		tabNoms    est un tableau de chaînes = oReponse.NomsEntetes()
 		tabValeurs est un tableau de chaînes = oReponse.ValeursEntetes()

@@ -1,4 +1,4 @@
-// Un composant fictif pour les tests : il compte ses ouvertures et ses fermetures et répond ce qu'on lui a dit de répondre. Aucun accès au système.
+// Composant fictif pour les tests : compte ses ouvertures et ses fermetures, répond ce qu'on lui a dit.
 cEbComposantFictif est une Classe implemente iEbComposant
 PRIVÉ
 	sNom        est une chaîne = ""
@@ -28,7 +28,6 @@ PRIVÉ
 		RENVOYER :bRepond
 	FIN
 
-	// Règle ce que la sonde répondra.
 	PROCEDURE PUBLIQUE DefinitRepond(bValeur est un booléen)
 		:bRepond = bValeur
 	FIN

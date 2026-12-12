@@ -7,7 +7,11 @@ Ebony est un Projet
 		ActiveAvertissementConventionDeNommage = Vrai
 	FIN
 
-	// Le code de sortie de la commande « ebony » : posé par une commande en échec (cEbCodeSortie), rendu ici (OWL 1.9.0 ne le donne qu'à cet endroit dans un projet).
+	// Sous « owl » et « owl test », fRepExe() est le dossier d'owl : ebony ne doit pas y démarrer.
+	SI PAS fFichierExiste(fRepExe() + "/owl.exe") ET PAS fFichierExiste(fRepExe() + "/owl") ALORS
+		EbPrincipalExecute()
+	FIN
+
 	PROCEDURE Fermeture()
 		RENVOYER cEbCodeSortie.Code()
 	FIN

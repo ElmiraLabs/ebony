@@ -1,15 +1,12 @@
-// Contenu des fichiers d'un projet créé par « ebony new » : fonctions pures (aucun accès au disque), testées dans tests/unitaires/commandes/nouveau/.
-// OWL n'a pas d'échappement dans ses chaînes : les guillemets, tabulations et sauts de ligne du texte produit sont fabriqués avec Caract() (34, 9, 10, 96).
-// Les fichiers produits sont en UTF-8 sans BOM, fins de ligne LF, et finissent par un saut de ligne (convention du dépôt, voir .gitattributes).
+// Contenu des fichiers d'un projet créé par « ebony new ». Fonctions pures ; UTF-8 sans BOM, fins de ligne LF, saut de ligne final.
 EbContenuProjet est une CollectionDeProcédures
 
-	// Type d'un projet à ce stade : API REST (décision du cadrage). À paramétrer quand d'autres choix existeront.
+	// Type d'un projet : API REST.
 	PROCEDURE EbTypeProjetDefaut() : chaîne
 		RENVOYER "api"
 	FIN
 
-	// Nom pouvant être écrit entre guillemets dans du code OWL : les guillemets sont remplacés par des apostrophes et les sauts de ligne par des espaces
-	// (une chaîne OWL n'a pas d'échappement), et les espaces de bord sont retirés.
+	// Nom pouvant s'écrire entre guillemets dans du code OWL : guillemets et sauts de ligne remplacés, espaces de bord retirés.
 	PROCEDURE EbNomPourCode(sNom est une chaîne) : chaîne
 		sPropre est une chaîne = Remplace(sNom, Caract(34), "'")
 		sPropre = Remplace(sPropre, Caract(13), " ")
@@ -18,16 +15,12 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER SansEspace(sPropre)
 	FIN
 
-	// Mode de jeton d'une authentification demandée : « opaque », un jeton aléatoire sans contenu lisible dont seule l'empreinte SHA-256 est conservée (décision 8 du cadrage).
-	// Ce n'est pas un JWT. Aucune option ne choisit un autre mode pour l'instant.
+	// Mode de jeton d'une authentification : « opaque », sans contenu lisible, seule l'empreinte SHA-256 est conservée.
 	PROCEDURE EbModeJetonDefaut() : chaîne
 		RENVOYER "opaque"
 	FIN
 
-	// Comme EbContenuConf, avec les choix de l'utilisateur. La section « auth » n'existe que si l'authentification est demandée : sans option, le fichier est celui d'avant.
-	// Elle résume pour les outils ce que décrit config/Auth.owl (table et mode de jeton) ; la source de vérité du code est config/Auth.owl, que l'utilisateur modifie.
-	// ebony.conf : JSON, lu par ebony (version de la bibliothèque, type, base) et modifiable par « ebony upgrade ». Le nom libre y est conservé tel quel.
-	// La clé « type » s'écrit avec des crochets : c'est aussi une propriété de JSON en OWL (mesuré, j.projet.type est refusé).
+	// Le contenu d'ebony.conf avec les choix de l'utilisateur ; la section « auth » n'existe que si l'authentification est demandée.
 	PROCEDURE EbContenuConfAvecOptions(sNom est une chaîne, sDossier est une chaîne, sIdentifiant est une chaîne, sVersionBibliotheque est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
 		j est un JSON
 		j.ebony.version      = sVersionBibliotheque
@@ -48,9 +41,7 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER JSONVersChaîne(j, psdMiseEnForme) + Caract(10)
 	FIN
 
-	// Les variables de configuration d'un projet : la SOURCE UNIQUE de config/env.json, de .env.exemple et de .env.secrets.exemple. Le cœur n'en écrit aucune lui-même : ce sont celles que les modules du projet déclarent
-	// dans leur manifeste (le module burin déclare les DB_*, pour son fournisseur : voir oOptions.VariablesModules()). {dossier}, dans une valeur par défaut, est remplacé par le dossier du projet.
-	// Pas d'obligation sur un mot de passe : un serveur de développement local peut ne pas en avoir ; qui veut l'imposer en production met "obligatoire": true dans config/env.json.
+	// Les variables de configuration d'un projet, source unique de config/env.json et des .env.exemple ; elles viennent des manifestes des modules.
 	PROCEDURE EbVariablesSchema(sDossier est une chaîne, oOptions est un cEbOptionsProjet) : tableau
 		tabVariables est un tableau
 		POUR TOUT oVariableModule DE oOptions.VariablesModules()
@@ -64,8 +55,7 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER tabVariables
 	FIN
 
-	// config/env.json : le schéma de la configuration, des DONNÉES (jamais du code exécuté) lues au démarrage par cEbEnv et par « ebony env ». À l'utilisateur de le modifier : ajouter une variable,
-	// la rendre obligatoire, changer un défaut. Les .env.exemple sont générés d'après lui. Tabulations et LF, saut de ligne final.
+	// config/env.json : le schéma de la configuration, des données que l'utilisateur peut modifier.
 	PROCEDURE EbContenuSchemaEnv(sDossier est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
 		sTab       est une chaîne = Caract(9)
 		sLigne     est une chaîne = Caract(10)
@@ -92,55 +82,46 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER "{" + sLigne + sTab + EbJsonChaine("variables") + ": [" + sLigne + sVariables + sLigne + sTab + "]" + sLigne + "}" + sLigne
 	FIN
 
-	// .env.exemple : modèle du fichier .env, la configuration SANS secret (non versionné, voir .gitignore), généré d'après le schéma config/env.json : une ligne CLE=défaut par variable non secrète.
-	// Les secrets sont dans un fichier distinct, .env.secrets (voir EbContenuSecretsExemple) : l'hébergeur peut monter l'un sans l'autre.
+	// Modèle .env.exemple : une ligne CLE=défaut par variable non secrète.
 	PROCEDURE EbContenuEnvExemple(sDossier est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
 		sLigne   est une chaîne = Caract(10)
-		sContenu est une chaîne = "# Copiez ce fichier en .env (il n'est pas versionné) et adaptez les valeurs. Les secrets (mots de passe) vont dans .env.secrets." + sLigne
-		sContenu += "# Les variables et leurs types sont décrits dans config/env.json ; vérifiez-les avec « ebony env »." + sLigne
+		sContenu est une chaîne = ""
 		POUR TOUT oVariable DE EbVariablesSchema(sDossier, oOptions)
 			SI PAS oVariable.Secret() ALORS
-				sContenu += "# " + oVariable.Description() + sLigne
 				sContenu += oVariable.Cle() + "=" + oVariable.Defaut() + sLigne
 			FIN
 		FIN
 		RENVOYER sContenu
 	FIN
 
-	// .env.secrets.exemple : modèle du fichier .env.secrets, les SEULES valeurs secrètes (non versionné), généré d'après le schéma. Lu après .env : une variable présente dans les deux prend la valeur de .env.secrets.
-	// Aucun secret n'est écrit ici : les valeurs restent vides. Avec certains fournisseurs (un fichier local) il n'y a pas de secret pour l'instant ; le fichier existe quand même, pour que l'emplacement à monter soit toujours le même.
+	// Modèle .env.secrets.exemple : les variables secrètes, valeurs vides ; lu après .env.
 	PROCEDURE EbContenuSecretsExemple(oOptions est un cEbOptionsProjet) : chaîne
 		sLigne   est une chaîne = Caract(10)
-		sContenu est une chaîne = "# Copiez ce fichier en .env.secrets (il n'est pas versionné). Ne mettez ici que des secrets ; le reste va dans .env." + sLigne
-		nSecrets est un entier  = 0
+		sContenu est une chaîne = ""
 		POUR TOUT oVariable DE EbVariablesSchema("", oOptions)
 			SI oVariable.Secret() ALORS
-				sContenu += "# " + oVariable.Description() + sLigne
 				sContenu += oVariable.Cle() + "=" + sLigne
-				nSecrets++
-			FIN
-		FIN
-		SI nSecrets = 0 ALORS
-			SI oOptions.ABase() ALORS
-				sContenu += "# Aucun secret pour cette base. Les jetons et clés viendront ici." + sLigne
-			SINON
-				sContenu += "# Aucun secret pour l'instant : le kit slim n'a ni base ni authentification. Vos clés viendront ici." + sLigne
 			FIN
 		FIN
 		RENVOYER sContenu
 	FIN
 
-	// Les fichiers et dossiers écrits par « ebony new », relatifs au dossier du projet (un dossier se termine par « / »). Source unique de la liste donnée par --json.
+	// Les fichiers et dossiers écrits par « ebony new », relatifs au projet (un dossier se termine par « / »).
 	PROCEDURE EbFichiersProjet(oOptions est un cEbOptionsProjet) : tableau de chaînes
 		tabFichiers est un tableau de chaînes
 		TableauAjoute(tabFichiers, "ebony/")
 		TableauAjoute(tabFichiers, "ebony.conf")
 		TableauAjoute(tabFichiers, "projet.owl")
 		TableauAjoute(tabFichiers, ".gitignore")
-		TableauAjoute(tabFichiers, ".env.exemple")
-		TableauAjoute(tabFichiers, ".env.secrets.exemple")
-		TableauAjoute(tabFichiers, "config/env.json")
-		TableauAjoute(tabFichiers, "app/")
+		SI EbModulesDuKit(oOptions.Kit())..Occurrence > 0 ALORS
+			TableauAjoute(tabFichiers, ".env.exemple")
+			TableauAjoute(tabFichiers, ".env.secrets.exemple")
+			TableauAjoute(tabFichiers, "config/env.json")
+		FIN
+		TableauAjoute(tabFichiers, "start/")
+		TableauAjoute(tabFichiers, "start/Routes.owl")
+		TableauAjoute(tabFichiers, "tests/")
+		TableauAjoute(tabFichiers, "tests/unitaires/test_Routes.owl")
 		TableauAjoute(tabFichiers, "README.md")
 		// Les fichiers que les modules installés fournissent (leur manifeste : config/Auth.owl avec --auth).
 		POUR TOUT oFichierModule DE oOptions.FichiersModules()
@@ -149,8 +130,7 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER tabFichiers
 	FIN
 
-	// projet.owl minimal : le bloc « est un Projet » porte l'identifiant déduit (AppCafeDeLaGare) et le nom lisible dans Description.
-	// Le code du bloc est le programme : une trace suffit à voir que le projet s'exécute.
+	// projet.owl minimal : le bloc « est un Projet » porte l'identifiant et le nom lisible.
 	PROCEDURE EbContenuProjetOwl(sNom est une chaîne, sIdentifiant est une chaîne) : chaîne
 		sLisible   est une chaîne = EbNomPourCode(sNom)
 		sGuillemet est une chaîne = Caract(34)
@@ -167,86 +147,235 @@ EbContenuProjet est une CollectionDeProcédures
 		RENVOYER sContenu
 	FIN
 
-	// Nom du service REST généré : « Service » + l'identifiant du projet sans son « App » (AppCafeDeLaGare → ServiceCafeDeLaGare). Le préfixe de nature « Service » évite toute collision avec les noms de l'utilisateur.
+	// Nom du service REST : « Service » + l'identifiant sans son « App ».
 	PROCEDURE EbNomService(sIdentifiant est une chaîne) : chaîne
 		RENVOYER "Service" + Droite(sIdentifiant, Taille(sIdentifiant) - 3)
 	FIN
 
-	// app/http/Service<Nom>.owl : le service REST du projet (jalon M1). Il possède UNE cEbApplication (configuration, journal, base) démarrée dans FinInitialisation, arrêtée dans Fermeture,
-	// répond aux erreurs de route par un JSON sans détail interne (le détail va au journal), et expose GET /api/health (200, ou 503 quand la base ne répond pas). Le fichier est à l'utilisateur ensuite : il y ajoute ses routes.
-	PROCEDURE EbContenuServiceProjet(sIdentifiant est une chaîne) : chaîne
-		sTab       est une chaîne = Caract(9)
-		sLigne     est une chaîne = Caract(10)
-		sGuillemet est une chaîne = Caract(34)
-		sAccent    est une chaîne = Caract(96)
-		sContenu   est une chaîne = EbNomService(sIdentifiant) + " est un ServiceREST" + sLigne
-		sContenu += sTab + "PROPRIETES" + sLigne
-		sContenu += sTab + sTab + "UrlBase = [" + sGuillemet + "api" + sGuillemet + "]" + sLigne
-		sContenu += sTab + "FIN" + sLigne + sLigne
-		sContenu += sTab + "// L'application unique est dans cEbServiceApplication : une variable de bloc d'une classe du projet ferait planter « owl test » (vos objets partagés : un membre GLOBAL d'une classe à vous, posé dans FinInitialisation)." + sLigne
-		sContenu += sTab + "PROCEDURE FinInitialisation()" + sLigne
-		sContenu += sTab + sTab + "oLecture est un cEbLectureEnvReelle" + sLigne
-		sContenu += sTab + sTab + "oSortie est un cEbSortieJournalConsole" + sLigne
-		sContenu += sTab + sTab + "oHorloge est un cEbHorlogeSysteme" + sLigne
-		sContenu += sTab + sTab + "oApp est un cEbApplication(oLecture, oSortie, oHorloge)" + sLigne
-		sContenu += sTab + sTab + "POUR TOUT oComposant DE " + EbNomComposantsDeclares(sIdentifiant) + "()" + sLigne
-		sContenu += sTab + sTab + sTab + "oApp.Ajoute(oComposant)" + sLigne
-		sContenu += sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + sTab + "cEbServiceApplication.Definit(oApp)" + sLigne
-		sContenu += sTab + sTab + "cEbServiceApplication.Application().Démarre()" + sLigne
-		sContenu += sTab + "FIN" + sLigne + sLigne
-		sContenu += sTab + "PROCEDURE Fermeture()" + sLigne
-		sContenu += sTab + sTab + "cEbServiceApplication.Arrête()" + sLigne
-		sContenu += sTab + "FIN" + sLigne + sLigne
-		sContenu += sTab + "PROCEDURE surErreur()" + sLigne
-		sContenu += sTab + sTab + "cEbServiceApplication.Application().Journal().Erreur(" + sGuillemet + "Erreur dans une route : " + sGuillemet + " + ExceptionInfo(errMessage))" + sLigne
-		sContenu += sTab + sTab + "MoiMême..Réponse..CodeÉtat = httpErreurServeur" + sLigne
-		sContenu += sTab + sTab + "MoiMême..Réponse..TypeContenu = " + sGuillemet + "application/json" + sGuillemet + sLigne
-		sContenu += sTab + sTab + "MoiMême..Réponse..Corps = " + sAccent + "{" + sGuillemet + "code" + sGuillemet + ":" + sGuillemet + "erreur_interne" + sGuillemet + "," + sGuillemet + "message" + sGuillemet + ":" + sGuillemet + "Une erreur interne est survenue." + sGuillemet + "}" + sAccent + sLigne
-		sContenu += sTab + "FIN" + sLigne + sLigne
-		sContenu += sTab + "Accueil est une OpérationHTTP" + sLigne
-		sContenu += sTab + sTab + "PROPRIETES" + sLigne
-		sContenu += sTab + sTab + sTab + "Méthode = httpGet" + sLigne
-		sContenu += sTab + sTab + sTab + "Chemin = []" + sLigne
-		sContenu += sTab + sTab + sTab + "Réponses = [httpOK]" + sLigne
-		sContenu += sTab + sTab + sTab + "CodeÉtat = httpOK" + sLigne
-		sContenu += sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + sTab + "PROCEDURE surRequête() : chaîne" + sLigne
-		sContenu += sTab + sTab + sTab + "MoiMême..Réponse..TypeContenu = " + sGuillemet + "application/json" + sGuillemet + sLigne
-		sContenu += sTab + sTab + sTab + "RENVOYER " + sAccent + "{" + sGuillemet + "statut" + sGuillemet + ":" + sGuillemet + "ok" + sGuillemet + "," + sGuillemet + "sante" + sGuillemet + ":" + sGuillemet + "/api/health" + sGuillemet + "}" + sAccent + sLigne
-		sContenu += sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + "FIN" + sLigne + sLigne
-		sContenu += sTab + "// GET /api/health : 200 si l'application et ses composants répondent, 503 sinon." + sLigne
-		sContenu += sTab + "Sante est une OpérationHTTP" + sLigne
-		sContenu += sTab + sTab + "PROPRIETES" + sLigne
-		sContenu += sTab + sTab + sTab + "Méthode = httpGet" + sLigne
-		sContenu += sTab + sTab + sTab + "Chemin = [" + sGuillemet + "health" + sGuillemet + "]" + sLigne
-		sContenu += sTab + sTab + sTab + "Réponses = [httpOK, httpServiceIndisponible]" + sLigne
-		sContenu += sTab + sTab + sTab + "CodeÉtat = httpOK" + sLigne
-		sContenu += sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + sTab + "PROCEDURE surRequête() : chaîne" + sLigne
-		sContenu += sTab + sTab + sTab + "MoiMême..Réponse..TypeContenu = " + sGuillemet + "application/json" + sGuillemet + sLigne
-		sContenu += sTab + sTab + sTab + "oSante est un cEbSante = cEbServiceApplication.Application().Sante()" + sLigne
-		sContenu += sTab + sTab + sTab + "SI PAS oSante.Saine() ALORS" + sLigne
-		sContenu += sTab + sTab + sTab + sTab + "MoiMême..Réponse..CodeÉtat = httpServiceIndisponible" + sLigne
-		sContenu += sTab + sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + sTab + sTab + "MoiMême..Réponse..Corps = oSante.Corps()" + sLigne
-		sContenu += sTab + sTab + sTab + "RENVOYER " + sGuillemet + sGuillemet + sLigne
-		sContenu += sTab + sTab + "FIN" + sLigne
-		sContenu += sTab + "FIN" + sLigne
-		sContenu += "FIN" + sLigne
+	// Une ligne de texte généré : niveau d'indentation, texte, saut de ligne. Un « ~ » dans le texte est un accent grave.
+	PROCEDURE EbLigneGeneree(nNiveau est un entier, sTexte est une chaîne) : chaîne
+		sLigne est une chaîne = ""
+		POUR i = 1 À nNiveau
+			sLigne = sLigne + Caract(9)
+		FIN
+		RENVOYER sLigne + Remplace(sTexte, "~", Caract(96)) + Caract(10)
+	FIN
+
+	// app/http/Service<Nom>.owl : le service REST du projet, qui confie les requêtes au routeur ; GET /api et GET /api/health.
+	// sBaseUrl : le préfixe des adresses (vide : routes à la racine) ; bComposants : le service appelle le registre des composants.
+	PROCEDURE EbContenuServiceProjet(sIdentifiant est une chaîne, sBaseUrl est une chaîne, bComposants est un booléen) : chaîne
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, EbNomService(sIdentifiant) + ` est un ServiceREST`)
+		sContenu += EbLigneGeneree(1, `PROPRIETES`)
+		SI sBaseUrl = "" ALORS
+			sContenu += EbLigneGeneree(2, `UrlBase = []`)
+		SINON
+			sContenu += EbLigneGeneree(2, `UrlBase = ["` + sBaseUrl + `"]`)
+		FIN
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `// L'application unique est dans cEbServiceApplication : une variable de bloc d'une classe du projet ferait planter « owl test » (vos objets partagés : un membre GLOBAL d'une classe à vous, posé dans FinInitialisation).`)
+		sContenu += EbLigneGeneree(1, `PROCEDURE FinInitialisation()`)
+		sContenu += EbLigneGeneree(2, `oLecture est un cEbLectureEnvReelle`)
+		sContenu += EbLigneGeneree(2, `oSortie est un cEbSortieJournalConsole`)
+		sContenu += EbLigneGeneree(2, `oHorloge est un cEbHorlogeSysteme`)
+		sContenu += EbLigneGeneree(2, `oApp est un cEbApplication(oLecture, oSortie, oHorloge)`)
+		SI bComposants ALORS
+			sContenu += EbLigneGeneree(2, `POUR TOUT oComposant DE ` + EbNomComposantsDeclares(sIdentifiant) + `()`)
+			sContenu += EbLigneGeneree(3, `oApp.Ajoute(oComposant)`)
+			sContenu += EbLigneGeneree(2, `FIN`)
+		FIN
+		sContenu += EbLigneGeneree(2, `cEbServiceApplication.Definit(oApp)`)
+		sContenu += EbLigneGeneree(2, `cEbServiceApplication.Application().Démarre()`)
+		sContenu += EbLigneGeneree(2, `EbPorteInitialise()`)
+		SI sBaseUrl = "" ALORS
+			sContenu += EbLigneGeneree(2, `cEbRouteur.PoseBase("/")`)
+		FIN
+		sContenu += EbLigneGeneree(2, EbNomDeclareRoutes(sIdentifiant) + `()`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `PROCEDURE Fermeture()`)
+		sContenu += EbLigneGeneree(2, `cEbServiceApplication.Arrête()`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `// Seconde couche de la gestion des erreurs : ce que « QUAND EXCEPTION » du routeur ne rattrape pas arrive ici sans code. Une opération NATIVE ne passe pas par Repond : aucun contexte n'est en cours, on en fabrique un vide.`)
+		sContenu += EbLigneGeneree(1, `PROCEDURE surErreur()`)
+		sContenu += EbLigneGeneree(2, `tSegVide est un tableau de chaînes`)
+		sContenu += EbLigneGeneree(2, `tEntVide est un tableau associatif`)
+		sContenu += EbLigneGeneree(2, `oCtx est un cEbContexte <- EbPorteContexte("?", tSegVide, "", "", tEntVide)`)
+		sContenu += EbLigneGeneree(2, `SI cEbRouteur.EnCours() ALORS`)
+		sContenu += EbLigneGeneree(3, `oCtx = cEbRouteur.Courant()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `cEbRouteur.GereExceptionCourante(oCtx)`)
+		sContenu += EbLigneGeneree(2, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(2, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(2, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(2, `MoiMême..Réponse..Corps = oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += EbLigneGeneree(1, `Accueil est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpGet`)
+		sContenu += EbLigneGeneree(3, `Chemin = []`)
+		SI sBaseUrl = "" ALORS
+			sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		SINON
+			sContenu += EbLigneGeneree(3, `Réponses = [httpOK]`)
+		FIN
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête() : chaîne`)
+		SI sBaseUrl = "" ALORS
+			sContenu += EbLigneGeneree(3, `tSegVide est un tableau de chaînes`)
+			sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("GET", tSegVide, "", MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+			sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+			sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+			sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+			sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+			sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+			sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+			sContenu += EbLigneGeneree(3, `FIN`)
+			sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		SINON
+			sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = "application/json"`)
+			sContenu += EbLigneGeneree(3, `RENVOYER ~{"statut":"ok","sante":"/api/health"}~`)
+		FIN
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `// GET /health : 200 si l'application et ses composants répondent, 503 sinon.`)
+		sContenu += EbLigneGeneree(1, `Sante est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpGet`)
+		sContenu += EbLigneGeneree(3, `Chemin = ["health"]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpServiceIndisponible]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête() : chaîne`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = "application/json"`)
+		sContenu += EbLigneGeneree(3, `oSante est un cEbSante <- cEbServiceApplication.Application().Sante()`)
+		sContenu += EbLigneGeneree(3, `SI PAS oSante.Saine() ALORS`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..CodeÉtat = httpServiceIndisponible`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..Corps = oSante.Corps()`)
+		sContenu += EbLigneGeneree(3, `RENVOYER ""`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `AiguilleGet est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpGet`)
+		sContenu += EbLigneGeneree(3, `Chemin = [ * reste]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête(reste est un tableau de chaînes) : chaîne`)
+		sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("GET", reste, "", MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `AiguillePost est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpPost`)
+		sContenu += EbLigneGeneree(3, `Chemin = [ * reste]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête(reste est un tableau de chaînes) : chaîne`)
+		sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("POST", reste, MoiMême..Requête..Body, MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `AiguillePut est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpPut`)
+		sContenu += EbLigneGeneree(3, `Chemin = [ * reste]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête(reste est un tableau de chaînes) : chaîne`)
+		sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("PUT", reste, MoiMême..Requête..Body, MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `AiguillePatch est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpPatch`)
+		sContenu += EbLigneGeneree(3, `Chemin = [ * reste]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête(reste est un tableau de chaînes) : chaîne`)
+		sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("PATCH", reste, MoiMême..Requête..Body, MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += Caract(10)
+		sContenu += EbLigneGeneree(1, `AiguilleDelete est une OpérationHTTP`)
+		sContenu += EbLigneGeneree(2, `PROPRIETES`)
+		sContenu += EbLigneGeneree(3, `Méthode = httpDelete`)
+		sContenu += EbLigneGeneree(3, `Chemin = [ * reste]`)
+		sContenu += EbLigneGeneree(3, `Réponses = [httpOK, httpNonTrouvé]`)
+		sContenu += EbLigneGeneree(3, `CodeÉtat = httpOK`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(2, `PROCEDURE surRequête(reste est un tableau de chaînes) : chaîne`)
+		sContenu += EbLigneGeneree(3, `oCtx est un cEbContexte <- EbPorteContexte("DELETE", reste, "", MoiMême..Requête..Chemin, MoiMême..Requête..Entêtes)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(3, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..CodeÉtat = oCtx.StatutHttp()`)
+		sContenu += EbLigneGeneree(3, `MoiMême..Réponse..TypeContenu = oCtx.TypeContenu()`)
+		sContenu += EbLigneGeneree(3, `POUR TOUT sValeur, sNom DE oCtx.EntetesReponse()`)
+		sContenu += EbLigneGeneree(4, `MoiMême..Réponse..Entêtes[sNom] = sValeur`)
+		sContenu += EbLigneGeneree(3, `FIN`)
+		sContenu += EbLigneGeneree(3, `RENVOYER oCtx.CorpsReponse()`)
+		sContenu += EbLigneGeneree(2, `FIN`)
+		sContenu += EbLigneGeneree(1, `FIN`)
+		sContenu += EbLigneGeneree(0, `FIN`)
 		RENVOYER sContenu
 	FIN
 
-	// .gitignore : la bibliothèque copiée (restaurée par « ebony restore »), le stockage local, le fichier d'environnement et le fichier de secrets ne sont pas versionnés.
+	// .gitignore : la bibliothèque copiée, le stockage local, .env et .env.secrets ne sont pas versionnés.
 	PROCEDURE EbContenuGitignore() : chaîne
 		RENVOYER "ebony/" + Caract(10) + "storage/" + Caract(10) + ".env" + Caract(10) + ".env.secrets" + Caract(10)
 	FIN
 
 	// Comme EbContenuReadme, selon le kit : un projet sans base (slim) ne parle ni de base ni de ressources.
 	PROCEDURE EbContenuReadmeAvecOptions(sNom est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
-		sLigne   est une chaîne = Caract(10)
-		sBloc    est une chaîne = Caract(96) + Caract(96) + Caract(96)
+		sLigne est une chaîne = Caract(10)
+		sBloc  est une chaîne = Caract(96) + Caract(96) + Caract(96)
+		SI PAS oOptions.ABase() ALORS
+			RENVOYER "# " + EbNomPourCode(sNom) + sLigne + sLigne + "Application créée avec Ebony." + sLigne + sLigne + sBloc + sLigne + "ebony doctor" + sLigne + "owl serve --port 8080" + sLigne + "owl test" + sLigne + sBloc + sLigne
+		FIN
 		sContenu est une chaîne = "# " + EbNomPourCode(sNom) + sLigne + sLigne
 		SI oOptions.ABase() ALORS
 			sContenu += "Projet créé avec ebony (API REST en OWL)." + sLigne + sLigne
@@ -263,7 +392,7 @@ EbContenuProjet est une CollectionDeProcédures
 		SI PAS oOptions.ABase() ALORS
 			sSante = " répond 200 tant que l'application tourne."
 		FIN
-		sContenu += "Le service est dans " + Caract(96) + "app/http/" + Caract(96) + " ; " + Caract(96) + "GET /api/health" + Caract(96) + sSante + " La configuration (" + Caract(96) + ".env" + Caract(96) + ", " + Caract(96) + ".env.secrets" + Caract(96) + ") se vérifie avec " + Caract(96) + "ebony env" + Caract(96) + "." + sLigne + sLigne
+		sContenu += "Le service est dans " + Caract(96) + "start/" + Caract(96) + " (vos routes : " + Caract(96) + "start/Routes.owl" + Caract(96) + ") ; " + Caract(96) + "GET /api/health" + Caract(96) + sSante + " La configuration (" + Caract(96) + ".env" + Caract(96) + ", " + Caract(96) + ".env.secrets" + Caract(96) + ") se vérifie avec " + Caract(96) + "ebony env" + Caract(96) + "." + sLigne + sLigne
 		sContenu += "Le dossier " + Caract(96) + "ebony/" + Caract(96) + " est la bibliothèque d'exécution : ne le modifiez pas, il n'est pas versionné (" + Caract(96) + "ebony restore" + Caract(96) + " le restaure)." + sLigne
 		SI PAS oOptions.ABase() ALORS
 			sContenu += sLigne + "## Ajouter une base de données ou l'authentification" + sLigne + sLigne

@@ -1,7 +1,4 @@
-// Le code de sortie de la commande « ebony » : posé par une commande en échec (EbSortieEnEchec, EbSignaleEchec), rendu à la fin du programme par Fermeture() de projet.owl.
-// Pourquoi une classe : OWL 1.9.0 donne le code d'un « RENVOYER <entier> » seulement dans Fermeture() du bloc Projet (ailleurs, avec un projet.owl dans le dossier, le code est 0),
-// et Fermeture() ne reçoit rien : le code est tenu par un membre GLOBAL, comme cEbServiceApplication. Sans appel à Pose, le code est 0.
-// Remplace le fichier « -sortie= » que le lanceur relisait (OWL 1.8.1 n'avait pas de code de sortie).
+// Le code de sortie de la commande « ebony », rendu par Fermeture() de projet.owl ; 0 tant que Pose n'est pas appelé.
 cEbCodeSortie est une Classe
 PRIVÉ
 	GLOBAL

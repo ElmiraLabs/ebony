@@ -1,0 +1,11 @@
+// Ce qu'un contrôleur de ressource sait faire (les cinq actions de cEbRouteur.Ressource).
+EbContratsRoutage est une CollectionDeProcédures
+	// Un contrôleur de ressource : index, show, store, update, destroy.
+	iEbControleur est une Interface
+		PROCEDURE PUBLIQUE Index(oC est un cEbContexte)
+		PROCEDURE PUBLIQUE Montre(oC est un cEbContexte)
+		PROCEDURE PUBLIQUE Cree(oC est un cEbContexte)
+		PROCEDURE PUBLIQUE Met(oC est un cEbContexte)
+		PROCEDURE PUBLIQUE Efface(oC est un cEbContexte)
+	FIN
+FIN

@@ -27,7 +27,7 @@ PROCEDURE scenario_registre_ancien_reconnu()
 	dbgVérifieFaux(EbRegistreAncien(sAncien, "AppAutre"), "ni le registre d'un autre projet")
 FIN
 
-// L'ancienne forme est écrite octet pour octet comme la 0.1.5 : « ebony add » compare un registre existant à ce texte pour savoir s'il est encore tel qu'ebony l'avait écrit, puis le réécrit dans cette forme.
+// L'ancienne forme est écrite octet pour octet comme la 0.1.5, pour que « ebony add » reconnaisse un registre intact.
 PROCEDURE scenario_ancienne_forme_octet_pour_octet()
 	oOptions      est un cEbOptionsProjet("api", "sqlite", Faux, "")
 	tabComposants est un tableau

@@ -1,0 +1,60 @@
+// Archives en mémoire pour les tests : l'extraction écrit le contenu d'un zip de données.
+cEbArchivesFictives est une Classe implemente iEbArchives
+PRIVÉ
+	oEcriture    est un iEbEcritureFichiers
+	tabZips      est un tableau de chaînes
+	tabSommes    est un tableau de chaînes
+	tabVersions  est un tableau de chaînes
+	bImpossible  est un booléen             = Faux
+	nExtractions est un entier              = 0
+
+	PROCEDURE Constructeur(ecriture est un iEbEcritureFichiers)
+		:oEcriture <- ecriture
+	FIN
+
+	// Déclare un zip avec sa somme SHA-256 et la version qu'il contient.
+	PROCEDURE PUBLIQUE AjouteArchive(sZip est une chaîne, sSomme est une chaîne, sVersion est une chaîne)
+		TableauAjoute(:tabZips, EbNormaliseChemin(sZip))
+		TableauAjoute(:tabSommes, sSomme)
+		TableauAjoute(:tabVersions, sVersion)
+	FIN
+
+	// Fait échouer les extractions suivantes.
+	PROCEDURE PUBLIQUE DefinitExtractionImpossible()
+		:bImpossible = Vrai
+	FIN
+
+	PROCEDURE PUBLIQUE NbExtractions() : entier
+		RENVOYER :nExtractions
+	FIN
+
+	PROCEDURE PRIVÉE Rang(sZip est une chaîne) : entier
+		POUR i = 1 À :tabZips..Occurrence
+			SI EbMemeChemin(:tabZips[i], sZip) ALORS
+				RENVOYER i
+			FIN
+		FIN
+		RENVOYER 0
+	FIN
+
+	PROCEDURE PUBLIQUE SommeSha256(sFichier est une chaîne) : chaîne
+		nRang est un entier = :Rang(sFichier)
+		SI nRang = 0 ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER :tabSommes[nRang]
+	FIN
+
+	PROCEDURE PUBLIQUE ExtraitTout(sZip est une chaîne, sDestination est une chaîne) : booléen
+		nRang est un entier = :Rang(sZip)
+		SI nRang = 0 OU :bImpossible ALORS
+			RENVOYER Faux
+		FIN
+		sExecution est une chaîne = EbJointChemin(EbJointChemin(EbJointChemin(sDestination, "modules"), "core"), "execution")
+		:oEcriture.CreeDossier(sExecution)
+		:oEcriture.EcritTexte(EbJointChemin(sExecution, "VERSION"), :tabVersions[nRang] + Caract(10))
+		:oEcriture.EcritTexte(EbJointChemin(sDestination, "LICENSE"), "MIT")
+		:nExtractions = :nExtractions + 1
+		RENVOYER Vrai
+	FIN
+FIN

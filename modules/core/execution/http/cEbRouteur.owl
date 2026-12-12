@@ -1,0 +1,360 @@
+// Le routeur du noyau HTTP : routes, groupes, middlewares, aiguillage d'une requête et gestion des erreurs.
+cEbRouteur est une Classe
+PRIVÉ
+	GLOBAL
+	tRoutes     est un tableau associatif
+	nRoutes     est un entier             = 0
+	tPile       est un tableau associatif
+	tPileCle    est un tableau associatif
+	tPileValeur est un tableau associatif
+	nProfondeur est un entier             = 0
+	tGlobaux    est un tableau associatif
+	nGlobaux    est un entier             = 0
+	tErreurs    est un tableau associatif
+	sPrefixe    est une chaîne            = ""
+	sBase       est une chaîne            = "/api/"
+	oCourant    est un cEbContexte
+	hGlobal     est une procédure
+	hRapport    est une procédure
+		bGlobal  est un booléen = Faux
+		bRapport est un booléen = Faux
+		bPret    est un booléen = Faux
+
+	PROCEDURE GLOBALE Prepare()
+		SI PAS cEbRouteur.bPret ALORS
+			tVideRoutes est un tableau associatif
+			cEbRouteur.tRoutes = tVideRoutes
+			tVidePile est un tableau associatif
+			cEbRouteur.tPile = tVidePile
+			tVideCle est un tableau associatif
+			cEbRouteur.tPileCle = tVideCle
+			tVideValeur est un tableau associatif
+			cEbRouteur.tPileValeur = tVideValeur
+			tVideGlobaux est un tableau associatif
+			cEbRouteur.tGlobaux = tVideGlobaux
+			tVideErreurs est un tableau associatif
+			cEbRouteur.tErreurs = tVideErreurs
+			cEbRouteur.bPret    = Vrai
+		FIN
+	FIN
+
+	// Repart de zéro : routes, middlewares, gestionnaires d'erreur, base des adresses et contexte courant.
+	PROCEDURE PUBLIQUE GLOBALE Remet()
+		cEbRouteur.bPret       = Faux
+		cEbRouteur.nRoutes     = 0
+		cEbRouteur.nProfondeur = 0
+		cEbRouteur.nGlobaux    = 0
+		cEbRouteur.sPrefixe    = ""
+		cEbRouteur.bGlobal     = Faux
+		cEbRouteur.bRapport    = Faux
+		cEbRouteur.sBase       = "/api/"
+		cEbRouteur.oCourant    = Null
+		cEbRouteur.Prepare()
+	FIN
+
+	// Le préfixe des adresses que rend Url (« /api/ » par défaut).
+	PROCEDURE PUBLIQUE GLOBALE PoseBase(sLaBase est une chaîne)
+		cEbRouteur.sBase = sLaBase
+	FIN
+
+	// ---- la déclaration des routes
+
+	PROCEDURE GLOBALE AjouteVide(sMethode est une chaîne, sModele est une chaîne) : cEbRoute
+		cEbRouteur.Prepare()
+		sComplet est une chaîne = cEbRouteur.sPrefixe + sModele
+		SI Droite(sComplet, 1) = "/" ALORS
+			sComplet = Gauche(sComplet, Taille(sComplet) - 1)
+		FIN
+		oRoute est un cEbRoute(sMethode, sComplet)
+		POUR i = 1 À cEbRouteur.nGlobaux
+			hGlobalI est une procédure = cEbRouteur.tGlobaux["g" + i]
+			oRoute.Utilise(hGlobalI)
+		FIN
+		POUR i = 1 À cEbRouteur.nProfondeur
+			hGroupe est une procédure = cEbRouteur.tPile["p" + i]
+			oRoute.UtiliseParam(hGroupe, cEbRouteur.tPileCle["p" + i], cEbRouteur.tPileValeur["p" + i])
+		FIN
+		cEbRouteur.nRoutes = cEbRouteur.nRoutes + 1
+		cEbRouteur.tRoutes["r" + cEbRouteur.nRoutes] <- oRoute
+		RENVOYER oRoute
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Ajoute(sMethode est une chaîne, sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		oRoute est un cEbRoute <- cEbRouteur.AjouteVide(sMethode, sModele)
+		oRoute.PoseGestionnaire(hGestionnaire)
+		RENVOYER oRoute
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Get(sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		RENVOYER cEbRouteur.Ajoute("GET", sModele, hGestionnaire)
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Post(sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		RENVOYER cEbRouteur.Ajoute("POST", sModele, hGestionnaire)
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Put(sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		RENVOYER cEbRouteur.Ajoute("PUT", sModele, hGestionnaire)
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Patch(sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		RENVOYER cEbRouteur.Ajoute("PATCH", sModele, hGestionnaire)
+	FIN
+
+	// DELETE (nommée Supprime).
+	PROCEDURE PUBLIQUE GLOBALE Supprime(sModele est une chaîne, hGestionnaire est une procédure) : cEbRoute
+		RENVOYER cEbRouteur.Ajoute("DELETE", sModele, hGestionnaire)
+	FIN
+
+	// Un middleware de serveur : il s'applique à toutes les routes déclarées ensuite.
+	PROCEDURE PUBLIQUE GLOBALE UtiliseGlobal(hMiddleware est une procédure)
+		cEbRouteur.Prepare()
+		cEbRouteur.nGlobaux                            = cEbRouteur.nGlobaux + 1
+		cEbRouteur.tGlobaux["g" + cEbRouteur.nGlobaux] = hMiddleware
+	FIN
+
+	// Toutes les routes que déclare la procédure ont ce préfixe ; les groupes s'imbriquent.
+	PROCEDURE PUBLIQUE GLOBALE Groupe(sLePrefixe est une chaîne, hDeclare est une procédure)
+		cEbRouteur.Prepare()
+		sAvant est une chaîne = cEbRouteur.sPrefixe
+		cEbRouteur.sPrefixe = sAvant + sLePrefixe + "/"
+		hDeclare()
+		cEbRouteur.sPrefixe = sAvant
+	FIN
+
+	// Un groupe dont toutes les routes passent par le middleware.
+	PROCEDURE PUBLIQUE GLOBALE GroupeUtilise(sLePrefixe est une chaîne, hMiddleware est une procédure, hDeclare est une procédure)
+		cEbRouteur.GroupeUtiliseParam(sLePrefixe, hMiddleware, "", "", hDeclare)
+	FIN
+
+	// Idem avec une paire clé/valeur lue par c.ParamMiddleware(clé).
+	PROCEDURE PUBLIQUE GLOBALE GroupeUtiliseParam(sLePrefixe est une chaîne, hMiddleware est une procédure, sCle est une chaîne, sValeur est une chaîne, hDeclare est une procédure)
+		cEbRouteur.Prepare()
+		nAvant est un entier = cEbRouteur.nProfondeur
+		cEbRouteur.nProfondeur                               = nAvant + 1
+		cEbRouteur.tPile["p" + cEbRouteur.nProfondeur]       = hMiddleware
+		cEbRouteur.tPileCle["p" + cEbRouteur.nProfondeur]    = sCle
+		cEbRouteur.tPileValeur["p" + cEbRouteur.nProfondeur] = sValeur
+		cEbRouteur.Groupe(sLePrefixe, hDeclare)
+		cEbRouteur.nProfondeur = nAvant
+	FIN
+
+	// Cinq routes nommées (index, show, store, update, destroy) pour un contrôleur à interface.
+	PROCEDURE PUBLIQUE GLOBALE Ressource(sNom est une chaîne, oControleur est un iEbControleur)
+		oIndex est un cEbRoute <- cEbRouteur.AjouteVide("GET", sNom)
+		oIndex.PoseControleur(oControleur, "Index")
+		oIndex.Nomme(sNom + ".index")
+		oMontre est un cEbRoute <- cEbRouteur.AjouteVide("GET", sNom + "/:id")
+		oMontre.PoseControleur(oControleur, "Montre")
+		oMontre.Nomme(sNom + ".show")
+		oCree est un cEbRoute <- cEbRouteur.AjouteVide("POST", sNom)
+		oCree.PoseControleur(oControleur, "Cree")
+		oCree.Nomme(sNom + ".store")
+		oMet est un cEbRoute <- cEbRouteur.AjouteVide("PUT", sNom + "/:id")
+		oMet.PoseControleur(oControleur, "Met")
+		oMet.Nomme(sNom + ".update")
+		oEfface est un cEbRoute <- cEbRouteur.AjouteVide("DELETE", sNom + "/:id")
+		oEfface.PoseControleur(oControleur, "Efface")
+		oEfface.Nomme(sNom + ".destroy")
+	FIN
+
+	// ---- l'introspection
+
+	PROCEDURE PUBLIQUE GLOBALE NbRoutes() : entier
+		cEbRouteur.Prepare()
+		RENVOYER cEbRouteur.nRoutes
+	FIN
+
+	// Une ligne par route, dans l'ordre de déclaration : « GET /clients/:id  [clients.show] ».
+	PROCEDURE PUBLIQUE GLOBALE ListeRoutes() : tableau de chaînes
+		cEbRouteur.Prepare()
+		tLignes est un tableau de chaînes
+		POUR i = 1 À cEbRouteur.nRoutes
+			oRoute est un cEbRoute <- cEbRouteur.tRoutes["r" + i]
+			TableauAjoute(tLignes, oRoute.Methode() + " /" + oRoute.Modele() + "  [" + oRoute.LeNom() + "]")
+		FIN
+		RENVOYER tLignes
+	FIN
+
+	// L'adresse d'une route nommée ; un paramètre obligatoire manquant ou un nom inconnu lève 500.
+	PROCEDURE PUBLIQUE GLOBALE Url(sNom est une chaîne, tParam est un tableau associatif) : chaîne
+		cEbRouteur.Prepare()
+		POUR i = 1 À cEbRouteur.nRoutes
+			oRoute est un cEbRoute <- cEbRouteur.tRoutes["r" + i]
+			SI oRoute.LeNom() = sNom ALORS
+				tSeg est un tableau de chaînes = ChaîneVersTableau(oRoute.Modele(), "/")
+				sUrl est une chaîne            = ""
+				POUR j = 1 À tSeg..Occurrence
+					sSegment est une chaîne = tSeg[j]
+					SI Gauche(sSegment, 1) = ":" ALORS
+						sParametre  est une chaîne = Milieu(sSegment, 2)
+						bFacultatif est un booléen = (Droite(sParametre, 1) = "?")
+						SI bFacultatif ALORS
+							sParametre = Gauche(sParametre, Taille(sParametre) - 1)
+						FIN
+						SI TableauCherche(tParam, sParametre) > 0 ALORS
+							sSegment = tParam[sParametre]
+						SINON
+							SI bFacultatif ALORS
+								sSegment = ""
+							SINON
+								ExceptionDéclenche(500, "Paramètre '" + sParametre + "' manquant pour la route '" + sNom + "'.")
+							FIN
+						FIN
+					FIN
+					SI sSegment <> "" ALORS
+						sUrl = sUrl + "/" + sSegment
+					FIN
+				FIN
+				RENVOYER cEbRouteur.sBase + Milieu(sUrl, 2)
+			FIN
+		FIN
+		ExceptionDéclenche(500, "Route nommée inconnue : " + sNom)
+		RENVOYER ""
+	FIN
+
+	// ---- les erreurs
+
+	// Un gestionnaire pour un code d'erreur précis (418, 403…) ; il reçoit le contexte et le message.
+	PROCEDURE PUBLIQUE GLOBALE GereCode(nCode est un entier, hGestionnaire est une procédure)
+		cEbRouteur.Prepare()
+		cEbRouteur.tErreurs["e" + nCode] = hGestionnaire
+	FIN
+
+	// Le gestionnaire global des exceptions sans GereCode ; il reçoit le contexte, le code, le message et l'information.
+	PROCEDURE PUBLIQUE GLOBALE GereGlobal(hGestionnaire est une procédure)
+		cEbRouteur.hGlobal = hGestionnaire
+		cEbRouteur.bGlobal = Vrai
+	FIN
+
+	// Le rapport (journal), appelé pour les erreurs du serveur ; jamais pour une erreur du client.
+	PROCEDURE PUBLIQUE GLOBALE Rapporte(hRapporteur est une procédure)
+		cEbRouteur.hRapport = hRapporteur
+		cEbRouteur.bRapport = Vrai
+	FIN
+
+	// À appeler dans un bloc QUAND EXCEPTION (ou surErreur) : construit la réponse de l'exception en cours.
+	PROCEDURE PUBLIQUE GLOBALE GereExceptionCourante(oC est un cEbContexte)
+		sCodeTexte est une chaîne = ExceptionInfo(errCode)
+		sMessage   est une chaîne = ExceptionInfo(errMessage)
+		sInfo      est une chaîne = ExceptionInfo(errInfo)
+		sPile      est une chaîne = ExceptionInfo(errPile)
+		nCode      est un entier  = 0
+		SI RegexVérifie(sCodeTexte, "^[0-9]+$") ALORS
+			nCode = sCodeTexte
+		FIN
+		SI cEbRouteur.bRapport ALORS
+			SI nCode = 0 OU nCode >= 500 ALORS
+				hLeRapport est une procédure = cEbRouteur.hRapport
+				hLeRapport(oC, nCode, sMessage, sPile)
+			FIN
+		FIN
+		SI TableauCherche(cEbRouteur.tErreurs, "e" + nCode) > 0 ALORS
+			hParCode est une procédure = cEbRouteur.tErreurs["e" + nCode]
+			hParCode(oC, sMessage)
+			RETOUR
+		FIN
+		SI cEbRouteur.bGlobal ALORS
+			hLeGlobal est une procédure = cEbRouteur.hGlobal
+			hLeGlobal(oC, nCode, sMessage, sInfo)
+			RETOUR
+		FIN
+		cEbRouteur.GereErreur(oC, nCode, sMessage)
+	FIN
+
+	// Lève l'exception d'une erreur HTTP (404, 403…) ; le gestionnaire central en fait la réponse.
+	PROCEDURE PUBLIQUE GLOBALE Abandonne(nCode est un entier, sMessage est une chaîne)
+		ExceptionDéclenche(nCode, sMessage)
+	FIN
+
+	// Écrit une réponse d'erreur { "code", "message" } dans le contexte.
+	PROCEDURE GLOBALE EcritErreur(oC est un cEbContexte, nStatut est un entier, sCodeErreur est une chaîne, sMessage est une chaîne)
+		j est un JSON
+		j["code"] = sCodeErreur
+		j["message"] = sMessage
+		oC.Statut(nStatut).EcritJson(JSONVersChaîne(j, psdMinifie))
+	FIN
+
+	// La réponse standard : les codes d'EbErreurHttp gardent leur forme, une autre erreur du client son code,
+	// tout le reste est un 500 au message fixe.
+	PROCEDURE GLOBALE GereErreur(oC est un cEbContexte, nCode est un entier, sMessage est une chaîne)
+		sCodeTexte   est une chaîne = nCode
+		nStatutConnu est un entier  = EbStatutHttpDeCode(sCodeTexte)
+		SI nStatutConnu <> 500 ALORS
+			oC.Statut(nStatutConnu).EcritJson(EbCorpsErreurHttp(sCodeTexte, sMessage))
+			RETOUR
+		FIN
+		SI nCode >= 400 ET nCode <= 499 ALORS
+			cEbRouteur.EcritErreur(oC, nCode, "erreur_http", sMessage)
+			RETOUR
+		FIN
+		oC.Statut(500).EcritJson(EbCorpsErreurHttp("500", sMessage))
+	FIN
+
+	// ---- le contexte courant : celui de la requête que le routeur traite.
+
+	PROCEDURE PUBLIQUE GLOBALE Courant() : cEbContexte
+		RENVOYER cEbRouteur.oCourant
+	FIN
+
+	// À appeler quand la requête est terminée.
+	PROCEDURE PUBLIQUE GLOBALE Termine()
+		cEbRouteur.oCourant = Null
+	FIN
+
+	// Vrai si une requête du routeur est en cours.
+	PROCEDURE PUBLIQUE GLOBALE EnCours() : booléen
+		RENVOYER cEbRouteur.oCourant <> Null
+	FIN
+
+	// ---- l'aiguillage
+
+	// Traite une requête : choisit la route, enchaîne middlewares et route, transforme toute exception en réponse.
+	// Aucune route : 404 ; une route existe pour une autre méthode : 405.
+	PROCEDURE PUBLIQUE GLOBALE Repond(oCtx est un cEbContexte)
+		cEbRouteur.Prepare()
+		cEbRouteur.oCourant <- oCtx
+		sMethode      est une chaîne            = oCtx.LaMethode()
+		tSeg          est un tableau de chaînes = oCtx.Segments()
+		sHote         est une chaîne            = oCtx.LitEntete("Host")
+		nMeilleur     est un entier             = -1
+		nChoisie      est un entier             = 0
+		tChoisis      est un tableau associatif
+		bAutreMethode est un booléen            = Faux
+		POUR i = 1 À cEbRouteur.nRoutes
+			oRoute est un cEbRoute <- cEbRouteur.tRoutes["r" + i]
+			nScore est un entier                                  = oRoute.Correspond(tSeg, sHote)
+			SI nScore >= 0 ALORS
+				SI oRoute.Methode() = sMethode ALORS
+					SI nScore > nMeilleur ALORS
+						nMeilleur = nScore
+						nChoisie  = i
+						tChoisis  = oRoute.Params()
+					FIN
+				SINON
+					bAutreMethode = Vrai
+				FIN
+			FIN
+		FIN
+		SI nChoisie = 0 ALORS
+			SI bAutreMethode ALORS
+				cEbRouteur.EcritErreur(oCtx, 405, "methode_non_permise", "Méthode non permise pour cette route.")
+			SINON
+				oCtx.Statut(404).EcritJson(EbCorpsErreurHttp("404", "Route inconnue."))
+			FIN
+			RETOUR
+		FIN
+		oRetenue est un cEbRoute <- cEbRouteur.tRoutes["r" + nChoisie]
+		oCtx.PoseParams(tChoisis)
+		POUR k = 1 À oRetenue.NbMiddlewares()
+			hMiddleware est une procédure = oRetenue.Middleware(k)
+			oCtx.AjouteMiddleware(hMiddleware, oRetenue.MiddlewareCle(k), oRetenue.MiddlewareValeur(k))
+		FIN
+		oCtx.PoseFinale(oRetenue)
+		QUAND EXCEPTION DANS
+			oCtx.Suivant()
+		FAIRE
+			cEbRouteur.GereExceptionCourante(oCtx)
+		FIN
+	FIN
+FIN

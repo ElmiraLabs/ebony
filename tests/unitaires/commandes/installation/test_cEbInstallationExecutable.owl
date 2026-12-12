@@ -1,0 +1,226 @@
+// Tests de cEbInstallationExecutable (« ebony install » depuis ebony.exe) avec un faux disque et de fausses archives.
+
+// Un disque avec ebony.exe et son zip de données (somme « abc123 ») dans D:\Setup, et le dossier des programmes.
+PROCEDURE EbTestExeDisque(sVersion est une chaîne) : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets")
+	oDisque.DefinitProgrammes("C:\Users\moi\AppData\Local\Programs")
+	oDisque.CreeDossier("C:\Users\moi\AppData\Local\Programs")
+	oDisque.CreeDossier("D:\Setup")
+	oDisque.EcritTexte("D:\Setup\ebony.exe", "binaire")
+	oDisque.DefinitExecutable("D:\Setup\ebony.exe")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-" + sVersion + ".zip", "zip")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-" + sVersion + ".zip.sha256", "abc123  ebony-donnees-" + sVersion + ".zip" + Caract(10))
+	RENVOYER oDisque
+FIN
+
+// Des archives où ce zip existe, avec sa somme et la version qu'il contient.
+PROCEDURE EbTestExeArchives(oDisque est un cEbSystemeFichiersFictif, sVersion est une chaîne) : cEbArchivesFictives
+	oArchives est un cEbArchivesFictives(oDisque)
+	oArchives.AjouteArchive("D:\Setup\ebony-donnees-" + sVersion + ".zip", "abc123", sVersion)
+	RENVOYER oArchives
+FIN
+
+// Lance l'installation et rend « code|message » si elle lève, ou « » si elle réussit.
+PROCEDURE EbTestExeEchec(oInstallation est un cEbInstallationExecutable) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		oResultat est un cEbEbonyInstalle = oInstallation.Execute()
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Une installation réussie : ebony.exe copié, contenu du zip extrait, INSTALLE écrit en dernier avec la version.
+PROCEDURE scenario_exe_installation_reussie()
+	oDisque       est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oArchives     est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	oInstallation est un cEbInstallationExecutable(oDisque, oDisque, oArchives)
+	oInstalle     est un cEbEbonyInstalle                                           = oInstallation.Execute()
+	dbgVérifieFaux(oInstalle.DejaInstalle(), "ce n'était pas déjà installé")
+	dbgVérifieEgalité(oInstalle.Version(), "0.1.5", "la version vient du nom du zip")
+	dbgVérifieEgalité(oInstalle.Racine(), "C:\Users\moi\AppData\Local\Programs\ebony\0.1.5", "le dossier de la version")
+	dbgVérifieEgalité(oDisque.ContenuDe("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\ebony.exe"), "binaire", "l'exécutable est copié")
+	dbgVérifieEgalité(oDisque.ContenuDe("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\modules\core\execution\VERSION"), "0.1.5" + Caract(10), "le zip est extrait")
+	dbgVérifieEgalité(oDisque.ContenuDe("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\INSTALLE"), "0.1.5" + Caract(10), "INSTALLE porte la version")
+	dbgVérifieEgalité(oArchives.NbExtractions(), 1, "une extraction")
+FIN
+
+// La somme peut être écrite en majuscules et sans nom de fichier.
+PROCEDURE scenario_exe_somme_en_majuscules_acceptee()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-0.1.5.zip.sha256", "ABC123" + Caract(13) + Caract(10))
+	oArchives     est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	oInstallation est un cEbInstallationExecutable(oDisque, oDisque, oArchives)
+	dbgVérifieEgalité(EbTestExeEchec(oInstallation), "", "l'installation réussit")
+FIN
+
+// Deuxième installation de la même version : « déjà installé », rien n'est extrait de nouveau.
+PROCEDURE scenario_exe_deja_installe()
+	oDisque       est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oArchives     est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	oInstallation est un cEbInstallationExecutable(oDisque, oDisque, oArchives)
+	oInstallation.Execute()
+	oDeja est un cEbEbonyInstalle = oInstallation.Execute()
+	dbgVérifieVrai(oDeja.DejaInstalle(), "déjà installé")
+	dbgVérifieEgalité(oArchives.NbExtractions(), 1, "pas de deuxième extraction")
+FIN
+
+// Ebony ne tourne pas dans un .exe (ou plusieurs .exe dans son dossier) : code 44, rien n'est écrit.
+PROCEDURE scenario_exe_executable_introuvable_44()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.DefinitExecutable("")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	nAvant    est un entier                                                     = oDisque.NbFichiers()
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "44|", "code 44")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN
+
+// Pas de zip à côté de l'exécutable : code 45 qui dit quoi poser.
+PROCEDURE scenario_exe_zip_absent_45()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oVide   est un cEbSystemeFichiersFictif("C:\Projets")
+	oVide.DefinitProgrammes("C:\Progs")
+	oVide.CreeDossier("C:\Progs")
+	oVide.EcritTexte("C:\Progs\ebony.exe", "binaire")
+	oVide.DefinitExecutable("C:\Progs\ebony.exe")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oVide, oVide, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "45|", "code 45")
+	dbgVérifieVrai(Position(sRes, "ebony-donnees-<version>.zip") > 0, "dit quoi poser : " + sRes)
+FIN
+
+// Deux zips : on ne devine pas lequel, code 45.
+PROCEDURE scenario_exe_deux_zips_45()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-0.1.6.zip", "zip")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "45|", "code 45")
+	dbgVérifieVrai(Position(sRes, "plusieurs zips") > 0, "dit pourquoi : " + sRes)
+FIN
+
+// Un nom de zip qui ne donne pas une version : code 45.
+PROCEDURE scenario_exe_version_du_nom_illisible_45()
+	oDisque   est un cEbSystemeFichiersFictif <- EbTestExeDisque("abc")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "abc")
+	sRes      est une chaîne                                                  = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "45|", "code 45")
+FIN
+
+// Pas de fichier .sha256 : ebony n'installe pas un zip qu'il ne peut pas vérifier, code 46.
+PROCEDURE scenario_exe_somme_absente_46()
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets")
+	oDisque.DefinitProgrammes("C:\Progs")
+	oDisque.CreeDossier("C:\Progs")
+	oDisque.CreeDossier("D:\Setup")
+	oDisque.EcritTexte("D:\Setup\ebony.exe", "binaire")
+	oDisque.DefinitExecutable("D:\Setup\ebony.exe")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-0.1.5.zip", "zip")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "46|", "code 46")
+	dbgVérifieVrai(Position(sRes, "introuvable") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieFaux(oDisque.DossierExiste("C:\Progs\ebony"), "rien n'est créé")
+FIN
+
+// Une somme différente (zip abîmé ou modifié) : code 46, RIEN n'est créé ni extrait.
+PROCEDURE scenario_exe_somme_differente_46()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-0.1.5.zip.sha256", "ffff00  ebony-donnees-0.1.5.zip")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "46|", "code 46")
+	dbgVérifieVrai(Position(sRes, "ne correspond pas") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieFaux(oDisque.DossierExiste("C:\Users\moi\AppData\Local\Programs\ebony"), "rien n'est créé")
+	dbgVérifieEgalité(oArchives.NbExtractions(), 0, "rien n'est extrait")
+FIN
+
+// Dossier des programmes inconnu : code 41.
+PROCEDURE scenario_exe_programmes_inconnu_41()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.DefinitProgrammes("")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "41|", "code 41")
+	dbgVérifieVrai(Position(sRes, "EBONY_PROGRAMMES") > 0, "dit comment le donner : " + sRes)
+FIN
+
+// Dossier des programmes accentué : refusé avec la marche à suivre, rien n'est écrit.
+PROCEDURE scenario_exe_programmes_accentue_41()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.DefinitProgrammes("C:\Users\Hélène\AppData\Local\Programs")
+	oDisque.CreeDossier("C:\Users\Hélène\AppData\Local\Programs")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "41|", "code 41")
+	dbgVérifieVrai(Position(sRes, "non ASCII") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieVrai(Position(sRes, "EBONY_PROGRAMMES") > 0, "dit quoi faire : " + sRes)
+	dbgVérifieEgalité(oArchives.NbExtractions(), 0, "rien n'est extrait")
+FIN
+
+// Dossier des programmes introuvable : code 41.
+PROCEDURE scenario_exe_programmes_introuvable_41()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.DefinitProgrammes("C:\Absent")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "41|", "code 41")
+	dbgVérifieVrai(Position(sRes, "introuvable") > 0, "dit pourquoi : " + sRes)
+FIN
+
+// Un fichier occupe la place du dossier de la version : code 42.
+PROCEDURE scenario_exe_fichier_a_la_place_du_dossier_42()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.CreeDossier("C:\Users\moi\AppData\Local\Programs\ebony")
+	oDisque.EcritTexte("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5", "un fichier")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "42|", "code 42")
+	dbgVérifieEgalité(oArchives.NbExtractions(), 0, "rien n'est extrait")
+FIN
+
+// Dossier de la version déjà là sans INSTALLE : code 42, rien n'est supprimé ni écrasé.
+PROCEDURE scenario_exe_dossier_incomplet_42()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.CreeDossier("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5")
+	oDisque.EcritTexte("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\reste.txt", "reste")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "42|", "code 42")
+	dbgVérifieVrai(Position(sRes, "ne supprime rien") > 0, "dit quoi faire : " + sRes)
+	dbgVérifieEgalité(oDisque.ContenuDe("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\reste.txt"), "reste", "le fichier existant est intact")
+FIN
+
+// L'extraction échoue : code 47, INSTALLE n'est pas écrit.
+PROCEDURE scenario_exe_extraction_echouee_47()
+	oDisque   est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	oArchives.DefinitExtractionImpossible()
+	sRes est une chaîne = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "47|", "code 47")
+	dbgVérifieFaux(oDisque.FichierExiste("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\INSTALLE"), "INSTALLE n'est pas écrit")
+FIN
+
+// Le zip contient une autre version que celle de son nom : code 47, INSTALLE n'est PAS écrit.
+PROCEDURE scenario_exe_zip_d_une_autre_version_47()
+	oDisque   est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "9.9.9")
+	oArchives.AjouteArchive("D:\Setup\ebony-donnees-0.1.5.zip", "abc123", "9.9.9")
+	sRes est une chaîne = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "47|", "code 47")
+	dbgVérifieVrai(Position(sRes, "9.9.9") > 0, "dit la version trouvée : " + sRes)
+	dbgVérifieFaux(oDisque.FichierExiste("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\INSTALLE"), "INSTALLE n'est pas écrit")
+FIN
+
+// Une panne d'écriture pendant la copie : code 43, INSTALLE n'est pas écrit.
+PROCEDURE scenario_exe_panne_pendant_la_copie_43()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestExeDisque("0.1.5")
+	oDisque.DefinitEchecSur("0.1.5\ebony.exe")
+	oArchives est un cEbArchivesFictives <- EbTestExeArchives(oDisque, "0.1.5")
+	sRes      est une chaîne                                                    = EbTestExeEchec(cEbInstallationExecutable(oDisque, oDisque, oArchives))
+	dbgVérifieEgalité(Gauche(sRes, 3), "43|", "code 43")
+	dbgVérifieVrai(Position(sRes, "supprimez-le") > 0, "dit quoi faire : " + sRes)
+	dbgVérifieFaux(oDisque.FichierExiste("C:\Users\moi\AppData\Local\Programs\ebony\0.1.5\INSTALLE"), "INSTALLE n'est pas écrit")
+FIN

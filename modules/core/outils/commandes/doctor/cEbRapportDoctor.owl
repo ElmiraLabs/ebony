@@ -76,12 +76,11 @@ PRIVÉ
 		RENVOYER "ok"
 	FIN
 
-	// Le rapport en JSON, sur une seule ligne : { "ok", "ebony", "owl", "checks": [ { "id", "status", "label", "message", "correction" } ], "errors", "warnings" }.
-	// « status » vaut ok, warning ou error ; « ok » est vrai quand il n'y a aucune erreur (un avertissement ne le met pas à faux).
+	// Le rapport en JSON, sur une ligne : { "ok", "ebony", "owl", "checks", "errors", "warnings" } ; un avertissement ne met pas « ok » à faux.
 	PROCEDURE PUBLIQUE EnJson(versionEbony est une chaîne, versionOwl est une chaîne) : chaîne
 		sChecks est une chaîne = ""
 		POUR i = 1 À :tabResultats..Occurrence
-			oRes est un cEbResultatVerification = :tabResultats[i]
+			oRes est un cEbResultatVerification <- :tabResultats[i]
 			SI sChecks <> "" ALORS
 				sChecks += ","
 			FIN

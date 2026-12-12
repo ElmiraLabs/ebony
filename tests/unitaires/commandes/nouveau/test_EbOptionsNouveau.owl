@@ -192,3 +192,19 @@ PROCEDURE scenario_base_sans_aucun_fournisseur_refusee()
 	dbgVérifieVrai(Position(sRes, "aucun module") > 0, "dit qu'aucun module n'offre de fournisseur : " + sRes)
 	dbgVérifieEgalité(EbAnalyseArgumentsNew(EbTestArgs("x"), oAucun).Options().BaseDonnees(), "", "sans option ni offre : pas de base")
 FIN
+
+// Une installation sans module de base (le cœur seul) : le kit par défaut est slim, et le kit api est refusé en disant pourquoi.
+PROCEDURE scenario_installation_sans_module_de_base_donne_slim()
+	tabAucun est un tableau de chaînes
+	oAucun   est un cEbFournisseursModule = cEbFournisseursModule(tabAucun, "", tabAucun, tabAucun)
+	dbgVérifieEgalité(EbAnalyseArgumentsNew(EbTestArgs("x"), oAucun).Options().Kit(), "slim", "le défaut devient slim")
+	dbgVérifieEgalité(EbAnalyseArgumentsNew(EbTestArgs("x;--kit;slim"), oAucun).Options().Kit(), "slim", "slim reste choisissable")
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		oAnalyse est un cEbDemandeNew = EbAnalyseArgumentsNew(EbTestArgs("x;--kit;api"), oAucun)
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	dbgVérifieEgalité(Gauche(sRes, 3), "25|", "code 25 pour le kit api")
+	dbgVérifieVrai(Position(sRes, "Kit disponible : slim") > 0, "dit quel kit existe : " + sRes)
+FIN

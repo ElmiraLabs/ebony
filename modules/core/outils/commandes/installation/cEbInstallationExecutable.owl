@@ -1,0 +1,138 @@
+// Installe ebony.exe dans le dossier des programmes à partir du zip de données posé à côté.
+// Vérifie la somme SHA-256 avant d'écrire, extrait le zip, puis écrit INSTALLE en dernier.
+// Erreurs : 41 programmes, 42 dossier occupé, 43 interrompue, 44 exécutable, 45 zip, 46 somme, 47 extraction.
+cEbInstallationExecutable est une Classe
+PRIVÉ
+	oSysteme  est un iEbSystemeFichiers
+	oEcriture est un iEbEcritureFichiers
+	oArchives est un iEbArchives
+
+	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers, archives est un iEbArchives)
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
+		:oArchives <- archives
+	FIN
+
+	PROCEDURE PRIVÉE ZipsDans(sDossier est une chaîne) : tableau de chaînes
+		tabZips est un tableau de chaînes
+		sMin    est une chaîne            = ""
+		POUR TOUT sNom DE :oSysteme.ListeFichiers(sDossier)
+			sMin = Minuscule(sNom)
+			SI Gauche(sMin, 14) = "ebony-donnees-" ET Droite(sMin, 4) = ".zip" ALORS
+				TableauAjoute(tabZips, sNom)
+			FIN
+		FIN
+		RENVOYER tabZips
+	FIN
+
+	// Vrai si un zip de données est déjà posé à côté de l'exécutable.
+	PROCEDURE PUBLIQUE ADejaUnZip() : booléen
+		sExe est une chaîne = :oSysteme.CheminExecutable()
+		SI sExe = "" ALORS
+			RENVOYER Faux
+		FIN
+		tabPresents est un tableau de chaînes = :ZipsDans(EbParentChemin(sExe))
+		RENVOYER tabPresents..Occurrence > 0
+	FIN
+
+	// Le nom du zip de données du dossier. Lève 45 s'il n'y en a aucun ou plusieurs.
+	PROCEDURE PRIVÉE NomDuZip(sDossier est une chaîne) : chaîne
+		tabZips est un tableau de chaînes = :ZipsDans(sDossier)
+		SI tabZips..Occurrence = 0 ALORS
+			ExceptionDéclenche(45, "Le zip de données d'ebony est introuvable : posez ebony-donnees-<version>.zip et ebony-donnees-<version>.zip.sha256 dans " + sDossier + " (à côté de l'exécutable), puis relancez « ebony install ».")
+		FIN
+		SI tabZips..Occurrence > 1 ALORS
+			ExceptionDéclenche(45, "Il y a plusieurs zips de données d'ebony dans " + sDossier + " : gardez-en un seul, puis relancez « ebony install ».")
+		FIN
+		RENVOYER tabZips[1]
+	FIN
+
+	// La somme SHA-256 attendue, en minuscules, lue dans le fichier .sha256.
+	PROCEDURE PRIVÉE SommeAttendue(sFichierSomme est une chaîne) : chaîne
+		SI PAS :oSysteme.FichierExiste(sFichierSomme) ALORS
+			ExceptionDéclenche(46, "La somme de contrôle du zip est introuvable : " + sFichierSomme + ". ebony n'installe pas un zip qu'il ne peut pas vérifier.")
+		FIN
+		sTexte  est une chaîne = SansEspace(Remplace(Remplace(:oSysteme.LitTexte(sFichierSomme), Caract(13), ""), Caract(10), ""))
+		nEspace est un entier  = Position(sTexte, " ")
+		SI nEspace > 0 ALORS
+			sTexte = Gauche(sTexte, nEspace - 1)
+		FIN
+		RENVOYER Minuscule(sTexte)
+	FIN
+
+	PROCEDURE PUBLIQUE Execute() : cEbEbonyInstalle
+		sExe est une chaîne = :oSysteme.CheminExecutable()
+		SI sExe = "" ALORS
+			ExceptionDéclenche(44, "ebony ne trouve pas son exécutable : « ebony install » s'exécute depuis ebony.exe, seul dans son dossier avec le zip de données. Sous « owl », lancez bin\ebony.cmd.")
+		FIN
+		sDossierExe est une chaîne = EbParentChemin(sExe)
+		sNomZip     est une chaîne = :NomDuZip(sDossierExe)
+		sVersion    est une chaîne = Milieu(sNomZip, 15, Taille(sNomZip) - 18)
+		SI PAS EbVersionValide(sVersion) ALORS
+			ExceptionDéclenche(45, "Le nom du zip de données (" + sNomZip + ") ne donne pas une version d'ebony valide : attendu ebony-donnees-<X.Y.Z>.zip.")
+		FIN
+		sZip      est une chaîne = EbJointChemin(sDossierExe, sNomZip)
+		sAttendue est une chaîne = :SommeAttendue(sZip + ".sha256")
+		sCalculee est une chaîne = Minuscule(:oArchives.SommeSha256(sZip))
+		SI sCalculee <> sAttendue ALORS
+			ExceptionDéclenche(46, "La somme de contrôle de " + sNomZip + " ne correspond pas (attendue " + sAttendue + ", calculée " + sCalculee + ") : le zip est abîmé ou modifié. Téléchargez-le de nouveau ; rien n'a été installé.")
+		FIN
+
+		sProgrammes est une chaîne = :oSysteme.DossierProgrammes()
+		SI sProgrammes = "" ALORS
+			ExceptionDéclenche(41, "ebony ne connaît pas le dossier des programmes de l'utilisateur (variable LOCALAPPDATA absente). Donnez-le avec la variable EBONY_PROGRAMMES.")
+		FIN
+		SI EbContientNonAscii(sProgrammes) ALORS
+			ExceptionDéclenche(41, "Le dossier des programmes (" + sProgrammes + ") contient un caractère non ASCII (accent…) : ebony.exe ne sait pas s'installer dans un tel dossier. Donnez un dossier dont le chemin n'a ni accent ni caractère spécial avec la variable EBONY_PROGRAMMES.")
+		FIN
+		SI PAS :oSysteme.DossierExiste(sProgrammes) ALORS
+			ExceptionDéclenche(41, "Le dossier des programmes de l'utilisateur est introuvable : " + sProgrammes + ".")
+		FIN
+
+		sBase     est une chaîne = EbJointChemin(sProgrammes, "ebony")
+		sCible    est une chaîne = EbJointChemin(sBase, sVersion)
+		sMarqueur est une chaîne = EbJointChemin(sCible, EbMarqueurInstallation())
+		SI :oSysteme.FichierExiste(sBase) OU :oSysteme.FichierExiste(sCible) ALORS
+			ExceptionDéclenche(42, "Un fichier occupe la place d'un dossier d'installation dans " + sProgrammes + " (" + sBase + " ou " + sCible + ") : supprimez-le, puis relancez « ebony install ».")
+		FIN
+		SI :oSysteme.DossierExiste(sCible) ET PAS :oSysteme.DossierEstVide(sCible) ALORS
+			sPresente est une chaîne = ""
+			SI :oSysteme.FichierExiste(sMarqueur) ALORS
+				sPresente = SansEspace(Remplace(Remplace(:oSysteme.LitTexte(sMarqueur), Caract(13), ""), Caract(10), ""))
+			FIN
+			SI sPresente = sVersion ALORS
+				oDeja est un cEbEbonyInstalle(sVersion, sCible, Vrai)
+				RENVOYER oDeja
+			FIN
+			ExceptionDéclenche(42, "Le dossier " + sCible + " existe déjà mais n'est pas une installation complète d'ebony " + sVersion + ". ebony ne supprime rien : supprimez ce dossier, puis relancez « ebony install ».")
+		FIN
+
+		bExtrait est un booléen = Faux
+		QUAND EXCEPTION DANS
+			:oEcriture.CreeDossier(sCible)
+			:oEcriture.CopieFichier(sExe, EbJointChemin(sCible, "ebony.exe"))
+			bExtrait = :oArchives.ExtraitTout(sZip, sCible)
+		FAIRE
+			ExceptionDéclenche(43, "Installation interrompue : " + ExceptionInfo(errMessage) + ". Le dossier " + sCible + " a pu être laissé incomplet : supprimez-le, puis relancez « ebony install ».")
+		FIN
+		SI PAS bExtrait ALORS
+			ExceptionDéclenche(47, "L'extraction de " + sNomZip + " dans " + sCible + " a échoué. Le dossier a pu être laissé incomplet : supprimez-le, puis relancez « ebony install ».")
+		FIN
+		sFichierVersion est une chaîne = EbJointChemin(EbCheminExecutionModule(sCible, "core"), "VERSION")
+		sTrouvee        est une chaîne = ""
+		SI :oSysteme.FichierExiste(sFichierVersion) ALORS
+			sTrouvee = SansEspace(Remplace(Remplace(:oSysteme.LitTexte(sFichierVersion), Caract(13), ""), Caract(10), ""))
+		FIN
+		SI sTrouvee <> sVersion ALORS
+			ExceptionDéclenche(47, "Le zip " + sNomZip + " ne contient pas la version " + sVersion + " (VERSION : « " + sTrouvee + " »). Le dossier " + sCible + " a pu être laissé incomplet : supprimez-le, puis relancez « ebony install ».")
+		FIN
+		QUAND EXCEPTION DANS
+			:oEcriture.EcritTexte(sMarqueur, sVersion + Caract(10))
+		FAIRE
+			ExceptionDéclenche(43, "Installation interrompue : " + ExceptionInfo(errMessage) + ". Le dossier " + sCible + " a pu être laissé incomplet : supprimez-le, puis relancez « ebony install ».")
+		FIN
+
+		oInstalle est un cEbEbonyInstalle(sVersion, sCible, Faux)
+		RENVOYER oInstalle
+	FIN
+FIN

@@ -1,0 +1,22 @@
+// Le texte que « ebony route list » affiche. Fonction pure : se teste sans rien lancer.
+EbSortieRoute est une CollectionDeProcédures
+
+	// Les routes une par ligne, ou une phrase si le projet n'en déclare aucune ; sNote dit que le script vient d'être écrit.
+	PROCEDURE EbTexteRoutes(tabRoutes est un tableau de chaînes, sNote est une chaîne) : chaîne
+		sTexte est une chaîne = ""
+		SI sNote <> "" ALORS
+			sTexte += sNote + Caract(10)
+		FIN
+		SI tabRoutes..Occurrence = 0 ALORS
+			sTexte += "Aucune route déclarée dans ce projet."
+			RENVOYER sTexte
+		FIN
+		sTexte += TableauVersChaîne(tabRoutes, Caract(10))
+		RENVOYER sTexte
+	FIN
+
+	// La note affichée quand le script vient d'être écrit à la racine du projet.
+	PROCEDURE EbNoteScriptEcrit(sNomScript est une chaîne) : chaîne
+		RENVOYER sNomScript + " écrit à la racine du projet (ebony le relit sans le remplacer ; à ajouter à git si vous voulez le partager)."
+	FIN
+FIN

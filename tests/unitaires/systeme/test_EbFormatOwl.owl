@@ -1,5 +1,4 @@
-// Tests de EbFormatOwl : l'alignement du code OWL généré reproduit celui de « owl fmt » (OWL 1.7.0).
-// Chaque résultat attendu a été obtenu en passant le même texte à « owl fmt » (2026-11-03), pas écrit de tête.
+// Tests de EbFormatOwl : l'alignement du code OWL généré reproduit celui de « owl fmt ».
 // Dans les textes : « ~ » = tabulation, « | » = fin de ligne, « § » = guillemet, « ¬ » = apostrophe inversée.
 
 PROCEDURE EbTestFormatBrut(sTexte est une chaîne) : chaîne
@@ -31,7 +30,7 @@ PROCEDURE scenario_objets_avec_arguments()
 	EbTestFormatVerifie("~oX est un cEbX(oY)|~oZZZ est un cEbZ|~n est un entier = 0", "~oX   est un cEbX(oY)|~oZZZ est un cEbZ|~n    est un entier   = 0", "objets")
 FIN
 
-// L'en-tête d'une structure n'est pas une déclaration : il ne compte pas dans la largeur des membres (confronté à owl fmt 1.7.0, 2026-11-06).
+// L'en-tête d'une structure n'est pas une déclaration : il ne compte pas dans la largeur des membres.
 PROCEDURE scenario_entete_de_structure_ne_compte_pas()
 	EbTestFormatVerifie("~stX est une Structure|~~A est une chaîne|~~Bbbbb est un entier|~FIN", "~stX est une Structure|~~A     est une chaîne|~~Bbbbb est un entier|~FIN", "structure")
 FIN

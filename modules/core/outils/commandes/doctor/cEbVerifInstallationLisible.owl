@@ -1,14 +1,10 @@
-// Vérifie qu'ebony retrouve ses propres fichiers : la bibliothèque à copier de chaque module (modules/<nom>/execution/) dans son dossier d'installation.
-// Sans elle, aucune commande de génération ne peut fonctionner. Le dossier d'installation est transmis par le lanceur (-racine=).
-// Comme owl ne sait pas ouvrir un chemin contenant un caractère non ASCII (rapport 2026-10-chemins-non-ascii), un dossier d'installation
-// accentué n'est lisible que grâce au nom court 8.3 calculé par le lanceur ; sur un volume sans noms courts il échoue : on le dit.
-// Ne connaît que le port iEbSystemeFichiers : se teste avec un faux disque.
+// Vérifie qu'ebony retrouve la bibliothèque à copier de chaque module dans son dossier d'installation.
 cEbVerifInstallationLisible est une Classe implemente iEbVerification
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 	FIN
 
 	// Identifiant stable de la vérification (sortie « ebony doctor --json ») : il ne change jamais, même si le libellé change.
@@ -23,7 +19,7 @@ PRIVÉ
 		FIN
 		sRacine = EbNormaliseChemin(sRacine)
 		sManquants est une chaîne = ""
-		// La bibliothèque d'exécution de chaque module de l'installation (modules\<nom>\execution). Si le cœur manque, Modules() lève : on le nomme alors lui seul.
+		// La bibliothèque d'exécution de chaque module de l'installation.
 		tabRequis  est un tableau de chaînes
 		tabModules est un tableau de chaînes
 		oInstallee est un cEbBibliothequeInstallee(:oSysteme)

@@ -1,0 +1,87 @@
+// Tests des noms et du contenu de « ebony make controller » (fonctions pures) : un mot libre ne devient jamais tel quel un identifiant OWL.
+
+PROCEDURE scenario_nom_controleur_mots_en_minuscules_sans_accent()
+	tabArgs est un tableau de chaînes = ["Bon", "de", "Commande"]
+	tabMots est un tableau de chaînes = EbMotsDuNomMake(tabArgs)
+	dbgVérifieEgalité(tabMots..Occurrence, 3, "trois mots")
+	dbgVérifieEgalité(tabMots[1], "bon", "minuscules")
+	dbgVérifieEgalité(tabMots[3], "commande", "dernier mot")
+	tabAccent est un tableau de chaînes = ["Café"]
+	dbgVérifieEgalité(EbMotsDuNomMake(tabAccent)[1], "cafe", "l'accent disparaît")
+FIN
+
+// Un seul argument qui contient des séparateurs, des chiffres et de la ponctuation : coupé aux caractères qui ne sont ni lettre ni chiffre.
+PROCEDURE scenario_nom_controleur_separateurs()
+	tabArgs est un tableau de chaînes = ["2D  Jeu!"]
+	tabMots est un tableau de chaînes = EbMotsDuNomMake(tabArgs)
+	dbgVérifieEgalité(tabMots..Occurrence, 2, "deux mots")
+	dbgVérifieEgalité(tabMots[1], "2d", "un chiffre reste")
+	dbgVérifieEgalité(tabMots[2], "jeu", "la ponctuation est un séparateur")
+FIN
+
+// Un nom sans lettre ni chiffre latin ne donne aucun mot : la commande le refuse.
+PROCEDURE scenario_nom_controleur_vide()
+	tabVide est un tableau de chaînes
+	dbgVérifieEgalité(EbMotsDuNomMake(tabVide)..Occurrence, 0, "aucun argument")
+	tabSymboles est un tableau de chaînes = ["---", "!!"]
+	dbgVérifieEgalité(EbMotsDuNomMake(tabSymboles)..Occurrence, 0, "que des symboles")
+FIN
+
+PROCEDURE scenario_nom_controleur_derives()
+	tabMots est un tableau de chaînes = ["bon", "de", "commande"]
+	sPascal est une chaîne            = EbPascalMake(tabMots)
+	dbgVérifieEgalité(sPascal, "BonDeCommande", "majuscules initiales collées")
+	dbgVérifieEgalité(EbClasseControleur(sPascal), "cControleurBonDeCommande", "préfixe de nature : jamais le mot seul")
+	dbgVérifieEgalité(EbSegmentMake(tabMots), "bon-de-commande", "segment d'adresse relié par des tirets")
+	dbgVérifieEgalité(EbCheminControleur(sPascal), "app/http/ControleurBonDeCommande.owl", "fichier dans app/http")
+FIN
+
+// Un mot que le langage refuse comme nom (Liste, Date, Tous…) donne quand même un nom de classe valide, grâce au préfixe.
+PROCEDURE scenario_nom_controleur_mot_reserve()
+	tabMots est un tableau de chaînes = ["liste"]
+	dbgVérifieEgalité(EbClasseControleur(EbPascalMake(tabMots)), "cControleurListe", "préfixé")
+FIN
+
+// Le contenu : une classe qui implémente iEbControleur avec ses cinq actions publiques, et la ligne de branchement dans le commentaire.
+PROCEDURE scenario_contenu_controleur()
+	sTexte est une chaîne = EbContenuDuControleur("cControleurClient", "client")
+	dbgVérifieVrai(Position(sTexte, "cControleurClient est une Classe implemente iEbControleur") > 0, "implémente l'interface")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE PUBLIQUE Index(oC est un cEbContexte)") > 0, "Index, avec le modificateur de l'interface")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE PUBLIQUE Montre(oC est un cEbContexte)") > 0, "Montre")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE PUBLIQUE Cree(oC est un cEbContexte)") > 0, "Cree")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE PUBLIQUE Met(oC est un cEbContexte)") > 0, "Met")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE PUBLIQUE Efface(oC est un cEbContexte)") > 0, "Efface")
+	dbgVérifieVrai(Position(sTexte, "cEbRouteur.Ressource(" + Caract(34) + "client" + Caract(34) + ", oControleur)") > 0, "la ligne de branchement est dans le commentaire")
+	dbgVérifieEgalité(Position(sTexte, Caract(13)), 0, "fins de ligne LF seules")
+FIN
+
+// La sortie texte dit ce qui est écrit et la ligne à ajouter ; avec --dry-run elle dit que rien n'a été écrit.
+PROCEDURE scenario_sortie_make_controleur()
+	oEcrit  est un cEbControleurGenere("app/http/ControleurClient.owl", "cControleurClient", "client", Faux)
+	oSimule est un cEbControleurGenere("app/http/ControleurClient.owl", "cControleurClient", "client", Vrai)
+	dbgVérifieVrai(Position(EbTexteMakeControleur(oEcrit), "Écrit : app/http/ControleurClient.owl") = 1, "écrit")
+	dbgVérifieVrai(Position(EbTexteMakeControleur(oSimule), "Rien n'a été écrit (--dry-run)") = 1, "simulation")
+	dbgVérifieVrai(Position(EbTexteMakeControleur(oEcrit), "cEbRouteur.Ressource(" + Caract(34) + "client" + Caract(34) + ", oControleur)") > 0, "la ligne de branchement")
+	dbgVérifieEgalité(EbJsonMakeControleur(oSimule), `{"ok":true,"dryRun":true,"fichier":"app/http/ControleurClient.owl","classe":"cControleurClient","segment":"client"}`, "JSON d'une simulation")
+	dbgVérifieVrai(Position(EbJsonMakeControleur(oEcrit), `"dryRun":false`) > 0, "JSON d'une écriture")
+FIN
+
+// Les arguments : les mots après « controller », sans les options ; une option inconnue est un usage incorrect (code 25).
+PROCEDURE scenario_nom_demande_arguments()
+	tabArgs est un tableau de chaînes = ["controller", "Bon", "de", "commande", "--json", "-owl=1.11.0", "--dry-run"]
+	tabNom  est un tableau de chaînes = EbNomDemandeMake(tabArgs, "controller")
+	dbgVérifieEgalité(tabNom..Occurrence, 3, "trois mots, ni la sous-commande ni les options")
+	dbgVérifieEgalité(tabNom[1], "Bon", "premier mot")
+FIN
+
+PROCEDURE scenario_nom_demande_option_inconnue()
+	tabArgs est un tableau de chaînes = ["controller", "Client", "--champs", "id:entier"]
+	sRes    est une chaîne            = ""
+	QUAND EXCEPTION DANS
+		tabNom est un tableau de chaînes = EbNomDemandeMake(tabArgs, "controller")
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	dbgVérifieEgalité(Gauche(sRes, 3), "25|", "code 25")
+	dbgVérifieVrai(Position(sRes, "--champs") > 0, "l'option refusée est nommée")
+FIN

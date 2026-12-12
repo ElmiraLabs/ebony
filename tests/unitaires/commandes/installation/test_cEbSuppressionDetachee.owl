@@ -1,0 +1,132 @@
+// Tests de cEbSuppressionDetachee avec un faux disque et un faux PowerShell, qui n'est pas lancé.
+
+// Un disque où ebony 0.1.5 est installé dans C:\Progs\ebony\0.1.5 et où ebony.exe tourne.
+PROCEDURE EbTestSuppressionDisque() : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets")
+	oDisque.DefinitInstallation("C:\Progs\ebony\0.1.5")
+	oDisque.DefinitExecutable("C:\Progs\ebony\0.1.5\ebony.exe")
+	oDisque.CreeDossier("C:\Progs\ebony\0.1.5\bin")
+	oDisque.EcritTexte("C:\Progs\ebony\0.1.5\ebony.exe", "binaire")
+	oDisque.EcritTexte("C:\Progs\ebony\0.1.5\INSTALLE", "0.1.5" + Caract(10))
+	oDisque.EcritTexte("C:\Progs\ebony\0.1.5\bin\ebony-supprime.ps1", "# script")
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestSuppressionProgrammes() : cEbProgrammesFictifs
+	oProgrammes est un cEbProgrammesFictifs
+	oProgrammes.AjouteProgramme("powershell", "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe")
+	RENVOYER oProgrammes
+FIN
+
+// Lance la suppression et rend « code|message » si elle lève, ou « » si elle réussit.
+PROCEDURE EbTestSuppressionEchec(oSuppression est un cEbSuppressionDetachee, sBase est une chaîne) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		sMessage est une chaîne = oSuppression.Lance(sBase)
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Depuis l'installation qui s'exécute : un PowerShell détaché attend l'exécutable puis lance le script sur la base.
+PROCEDURE scenario_suppression_lance_un_powershell_detache()
+	oDisque      est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sDit         est une chaîne                                               = oSuppression.Lance("C:\Progs\ebony")
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 1, "PowerShell est lancé une fois")
+	dbgVérifieEgalité(oProgrammes.DernierProgramme(), "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "le PowerShell trouvé")
+	tabArguments est un tableau de chaînes = oProgrammes.DerniersArguments()
+	dbgVérifieEgalité(tabArguments[1], "-NoProfile", "sans profil")
+	dbgVérifieEgalité(tabArguments[3], "-Command", "une commande")
+	sCommande est une chaîne = tabArguments[4]
+	dbgVérifieVrai(Position(sCommande, "Start-Process -WindowStyle Hidden -FilePath powershell.exe") > 0, "le PowerShell est détaché et caché : " + sCommande)
+	dbgVérifieVrai(Position(sCommande, "[IO.File]::Open(''C:\Progs\ebony\0.1.5\ebony.exe'',''Open'',''ReadWrite'',''None'')") > 0, "il attend que l'exécutable soit libre : " + sCommande)
+	dbgVérifieVrai(Position(sCommande, "& ''C:\Progs\ebony\0.1.5\bin\ebony-supprime.ps1'' -Base ''C:\Progs\ebony''") > 0, "il lance le script borné sur la base : " + sCommande)
+	dbgVérifieVrai(Position(sDit, "arrière-plan") > 0, "dit que la suppression continue en arrière-plan : " + sDit)
+FIN
+
+// Sans exécutable (ebony lancé par le lanceur) : pas d'attente, le script est lancé directement.
+PROCEDURE scenario_suppression_sans_executable_pas_d_attente()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oDisque.DefinitExecutable("")
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	oSuppression.Lance("C:\Progs\ebony")
+	tabArguments est un tableau de chaînes = oProgrammes.DerniersArguments()
+	dbgVérifieFaux(Position(tabArguments[4], "[IO.File]::Open") > 0, "pas d'attente d'un exécutable : " + tabArguments[4])
+	dbgVérifieVrai(Position(tabArguments[4], "& ''C:\Progs\ebony\0.1.5\bin\ebony-supprime.ps1''") > 0, "le script est lancé : " + tabArguments[4])
+FIN
+
+// Hors de l'installation, le script est pris dans une version installée (dossier avec INSTALLE).
+PROCEDURE scenario_suppression_script_pris_dans_une_version_installee()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oDisque.DefinitInstallation("")
+	oDisque.DefinitExecutable("D:\Setup\ebony.exe")
+	oDisque.CreeDossier("C:\Progs\ebony\autre\bin")
+	oDisque.EcritTexte("C:\Progs\ebony\autre\bin\ebony-supprime.ps1", "# pas une installation")
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	oSuppression.Lance("C:\Progs\ebony")
+	tabArguments est un tableau de chaînes = oProgrammes.DerniersArguments()
+	dbgVérifieVrai(Position(tabArguments[4], "& ''C:\Progs\ebony\0.1.5\bin\ebony-supprime.ps1''") > 0, "le script de la version installée : " + tabArguments[4])
+	dbgVérifieFaux(Position(tabArguments[4], "autre") > 0, "pas celui du dossier sans INSTALLE : " + tabArguments[4])
+	dbgVérifieVrai(Position(tabArguments[4], "[IO.File]::Open(''D:\Setup\ebony.exe''") > 0, "il attend l'exécutable qui tourne : " + tabArguments[4])
+FIN
+
+// Aucun script de suppression : code 48, rien n'est lancé, et le message dit de supprimer à la main.
+PROCEDURE scenario_suppression_script_introuvable_48()
+	oDisque      est un cEbSystemeFichiersFictif("C:\Projets")
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sRes         est une chaîne                                               = EbTestSuppressionEchec(oSuppression, "C:\Progs\ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "48|", "code 48")
+	dbgVérifieVrai(Position(sRes, "à la main") > 0, "dit quoi faire : " + sRes)
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// PowerShell introuvable : code 48, rien n'est lancé.
+PROCEDURE scenario_suppression_powershell_introuvable_48()
+	oDisque      est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oProgrammes  est un cEbProgrammesFictifs
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sRes         est une chaîne                                               = EbTestSuppressionEchec(oSuppression, "C:\Progs\ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "48|", "code 48")
+	dbgVérifieVrai(Position(sRes, "PowerShell est introuvable") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// Un chemin accentué : refusé (ExécuteCommande abîme les accents), rien n'est lancé.
+PROCEDURE scenario_suppression_chemin_accentue_48()
+	oDisque      est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sRes         est une chaîne                                               = EbTestSuppressionEchec(oSuppression, "C:\Users\Hélène\Programs\ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "48|", "code 48")
+	dbgVérifieVrai(Position(sRes, "non ASCII") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// Une apostrophe dans un chemin casserait la commande PowerShell : refusée.
+PROCEDURE scenario_suppression_apostrophe_48()
+	oDisque      est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oProgrammes  est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sRes         est une chaîne                                               = EbTestSuppressionEchec(oSuppression, "C:\L'ami\ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "48|", "code 48")
+	dbgVérifieVrai(Position(sRes, "apostrophe") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// PowerShell ne se lance pas (code non nul) : code 48 avec la cause.
+PROCEDURE scenario_suppression_lancement_echoue_48()
+	oDisque     est un cEbSystemeFichiersFictif <- EbTestSuppressionDisque()
+	oProgrammes est un cEbProgrammesFictifs <- EbTestSuppressionProgrammes()
+	oProgrammes.DefinitResultat(1, "", "accès refusé")
+	oSuppression est un cEbSuppressionDetachee(oProgrammes, oDisque)
+	sRes         est une chaîne                                      = EbTestSuppressionEchec(oSuppression, "C:\Progs\ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "48|", "code 48")
+	dbgVérifieVrai(Position(sRes, "accès refusé") > 0, "reprend la cause : " + sRes)
+	dbgVérifieVrai(Position(sRes, "à la main") > 0, "dit quoi faire : " + sRes)
+FIN

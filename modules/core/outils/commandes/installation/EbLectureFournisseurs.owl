@@ -1,10 +1,8 @@
-// Lecture du membre « fournisseurs » du manifeste d'un module (modules/<nom>/execution/modules/<nom>.json) : les fournisseurs que le module offre à l'application, lus comme des DONNÉES.
-// Forme : { "valeurs": ["a", "b"], "defaut": "a", "capacites": [ { "nom": "x", "fournisseurs": ["a"] } ] } : « valeurs » (obligatoire) sont les valeurs permises de --base, « defaut » (obligatoire, l'une d'elles) celle d'un projet créé sans option,
-// « capacites » (facultatif) : pour chaque capacité (un mot que des fichiers du module citent), les fournisseurs qui l'offrent (sous-ensemble de « valeurs »). Un manifeste sans « fournisseurs » n'en offre aucun.
-// Une entrée invalide est une exception de code 22 qui la nomme (installation d'ebony abîmée : il faut la réinstaller). Fonctions sans accès au disque : le texte lu est passé en argument.
+// Lecture du membre « fournisseurs » du manifeste d'un module, comme des données. Une entrée invalide lève (22).
+// Forme : { "valeurs": [...], "defaut": "a", "capacites": [ { "nom": "x", "fournisseurs": [...] } ] }.
 EbLectureFournisseurs est une CollectionDeProcédures
 
-	// Les fournisseurs déclarés dans le texte d'un manifeste (un cEbFournisseursModule, vide si le manifeste n'en déclare pas). sChemin ne sert qu'aux messages. Lève (22) au premier défaut, en nommant l'entrée.
+	// Les fournisseurs déclarés par le manifeste (vide s'il n'en déclare pas). Lève (22) au premier défaut.
 	PROCEDURE EbFournisseursDuManifeste(sTexte est une chaîne, sChemin est une chaîne) : cEbFournisseursModule
 		tabValeurs         est un tableau de chaînes
 		tabNomsCapacites   est un tableau de chaînes
@@ -17,7 +15,7 @@ EbLectureFournisseurs est une CollectionDeProcédures
 		j = ChaîneVersJSON(sTexte)
 		SI JSONExiste(j, "fournisseurs") ALORS
 			sOu est une chaîne = sChemin + " : fournisseurs"
-			// Un objet, et rien d'autre (le type d'un JSON ne distingue pas un objet d'une liste : on regarde sa forme écrite, comme pour les listes).
+			// Un objet, et rien d'autre : on regarde la forme écrite.
 			SI Gauche(JSONVersChaîne(j.fournisseurs, psdMinifie), 1) <> "{" ALORS
 				ExceptionDéclenche(22, sOu + " doit être un objet { valeurs, defaut, capacites }. Réinstallez ebony.")
 			FIN
@@ -41,8 +39,7 @@ EbLectureFournisseurs est une CollectionDeProcédures
 		RENVOYER oFournisseurs
 	FIN
 
-	// Les capacités du membre « capacites » de l'objet v (une liste d'objets { nom, fournisseurs }) : remplit tabNoms et tabListes (« a|b|c », par paire). Chaque nom de capacité et chaque fournisseur est un nom valide ;
-	// aucun doublon ; chaque fournisseur est l'une des valeurs. Lève (22) au premier défaut, en nommant l'entrée.
+	// Remplit tabNoms et tabListes (« a|b|c ») avec les capacités de v. Lève (22) au premier défaut.
 	PROCEDURE EbCapacitesDuManifeste(v est un JSON, sOu est une chaîne, tabValeurs est un tableau de chaînes, tabNoms est un tableau de chaînes, tabListes est un tableau de chaînes)
 		SI Gauche(JSONVersChaîne(v.capacites, psdMinifie), 1) <> "[" ALORS
 			ExceptionDéclenche(22, sOu + " : « capacites » doit être une liste d'objets { nom, fournisseurs }. Réinstallez ebony.")
@@ -81,8 +78,7 @@ EbLectureFournisseurs est une CollectionDeProcédures
 			TableauAjoute(tabListes, sListe)
 		FIN
 	FIN
-	// La liste de noms du membre sMembre de l'objet v : une liste de textes valides (lettres minuscules ASCII, chiffres et soulignés, commençant par une lettre), sans doublon. Lève (22) sinon.
-	// bObligatoire : le membre doit exister.
+	// La liste de noms valides du membre sMembre, sans doublon ; bObligatoire exige le membre. Lève (22) sinon.
 	PROCEDURE EbListeDeNoms(v est un JSON, sMembre est une chaîne, sOu est une chaîne, bObligatoire est un booléen) : tableau de chaînes
 		tabNoms est un tableau de chaînes
 		SI PAS JSONExiste(v, sMembre) ALORS
@@ -100,7 +96,7 @@ EbLectureFournisseurs est une CollectionDeProcédures
 			SI TypeVar(sNom) <> owlChaîne ALORS
 				ExceptionDéclenche(22, sOu + " : " + sMembre + "[" + nIndice + "] doit être un texte. Réinstallez ebony.")
 			FIN
-			// Les mêmes règles qu'un nom de module : lettres minuscules ASCII, chiffres et soulignés (ce nom finit dans ebony.conf et dans des messages).
+			// Mêmes règles qu'un nom de module.
 			SI PAS EbNomModuleValide(sNom) ALORS
 				ExceptionDéclenche(22, sOu + " : " + sMembre + "[" + nIndice + "] « " + sNom + " » n'est pas un nom valide (lettres minuscules ASCII, chiffres et soulignés, commençant par une lettre). Réinstallez ebony.")
 			FIN

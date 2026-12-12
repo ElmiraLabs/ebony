@@ -1,0 +1,36 @@
+// Tests des noms, du contenu et de la sortie de « ebony make middleware » (fonctions pures) : les noms portent l'identifiant du projet, jamais le mot de l'utilisateur seul.
+
+PROCEDURE scenario_nom_middleware_derives()
+	tabMots est un tableau de chaînes = ["journal", "des", "appels"]
+	sPascal est une chaîne            = EbPascalMake(tabMots)
+	dbgVérifieEgalité(EbCollectionMiddleware("AppBoutique", sPascal), "AppBoutiqueMiddlewareJournalDesAppels", "Collection : identifiant + Middleware + nom")
+	dbgVérifieEgalité(EbProcedureMiddleware("AppBoutique", sPascal), "AppBoutiquePasseJournalDesAppels", "procédure : identifiant + Passe + nom")
+	dbgVérifieEgalité(EbCheminMiddleware(sPascal), "app/http/MiddlewareJournalDesAppels.owl", "fichier dans app/http")
+FIN
+
+// La procédure et la Collection n'ont jamais le même nom (une procédure ne peut pas masquer sa Collection).
+PROCEDURE scenario_nom_middleware_procedure_differente_de_la_collection()
+	dbgVérifieVrai(EbCollectionMiddleware("AppX", "Auth") <> EbProcedureMiddleware("AppX", "Auth"), "deux noms distincts")
+FIN
+
+// Le contenu : la Collection, une procédure publique qui reçoit le contexte et appelle Suivant, et les trois façons de le brancher dans le commentaire.
+PROCEDURE scenario_contenu_middleware()
+	sTexte est une chaîne = EbContenuDuMiddleware("AppBoutiqueMiddlewareAuth", "AppBoutiquePasseAuth", "auth")
+	dbgVérifieVrai(Position(sTexte, "AppBoutiqueMiddlewareAuth est une CollectionDeProcédures") > 0, "la Collection")
+	dbgVérifieVrai(Position(sTexte, "PROCEDURE AppBoutiquePasseAuth(oC est un cEbContexte)") > 0, "la procédure reçoit le contexte")
+	dbgVérifieVrai(Position(sTexte, "oC.Suivant()") > 0, "elle passe au suivant")
+	dbgVérifieVrai(Position(sTexte, "cEbRouteur.UtiliseGlobal(AppBoutiqueMiddlewareAuth.AppBoutiquePasseAuth)") > 0, "branchement global dans le commentaire")
+	dbgVérifieVrai(Position(sTexte, "cEbRouteur.GroupeUtilise(") > 0, "branchement par groupe")
+	dbgVérifieVrai(Position(sTexte, ".Utilise(AppBoutiqueMiddlewareAuth.AppBoutiquePasseAuth)") > 0, "branchement par route")
+	dbgVérifieEgalité(Position(sTexte, Caract(13)), 0, "fins de ligne LF seules")
+FIN
+
+PROCEDURE scenario_sortie_make_middleware()
+	oEcrit  est un cEbMiddlewareGenere("app/http/MiddlewareAuth.owl", "AppXMiddlewareAuth", "AppXPasseAuth", Faux)
+	oSimule est un cEbMiddlewareGenere("app/http/MiddlewareAuth.owl", "AppXMiddlewareAuth", "AppXPasseAuth", Vrai)
+	dbgVérifieVrai(Position(EbTexteMakeMiddleware(oEcrit), "Écrit : app/http/MiddlewareAuth.owl") = 1, "écrit")
+	dbgVérifieVrai(Position(EbTexteMakeMiddleware(oSimule), "Rien n'a été écrit (--dry-run)") = 1, "simulation")
+	dbgVérifieVrai(Position(EbTexteMakeMiddleware(oEcrit), "cEbRouteur.UtiliseGlobal(AppXMiddlewareAuth.AppXPasseAuth)") > 0, "la ligne de branchement")
+	dbgVérifieEgalité(EbJsonMakeMiddleware(oSimule), `{"ok":true,"dryRun":true,"fichier":"app/http/MiddlewareAuth.owl","collection":"AppXMiddlewareAuth","procedure":"AppXPasseAuth"}`, "JSON d'une simulation")
+	dbgVérifieVrai(Position(EbJsonMakeMiddleware(oEcrit), `"dryRun":false`) > 0, "JSON d'une écriture")
+FIN

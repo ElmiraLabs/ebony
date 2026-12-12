@@ -168,7 +168,7 @@ if ($controleGlobalesEchoue) {
 
 # Controle statique du COEUR SEUL, sans owl : aucun fichier du coeur (src, modules\core, tests du coeur) ne cite un nom declare par un module (burin, auth) ou par ses tests.
 # C'est la condition que scripts\controle-coeur-seul.ps1 verifie en compilant une copie du depot sans modules (environ 8 minutes dans la verification complete) ; ici elle se lit sur les noms, en quelques secondes.
-# Un module peut dependre du coeur (et auth de burin), jamais l'inverse. Seule exception : l'aiguillage des commandes (src\commandes\EbAiguillage.owl), ECRIT par scripts\genere-aiguillage.ps1 d'apres les modules presents : le coeur seul le regenere, ce que seule la copie verifie.
+# Un module peut dependre du coeur (et auth de burin), jamais l'inverse. Seules exceptions : les aiguillages des commandes et des sous-commandes (src\commandes\EbAiguillage.owl et EbAiguillageSous.owl), ECRITS par scripts\genere-aiguillage.ps1 d'apres les modules presents : le coeur seul les regenere, ce que seule la copie verifie.
 function Get-EstFichierDeModule([string]$CheminComplet) {
     $cheminRelatif = $CheminComplet.Substring($racineDepot.Length).TrimStart('\', '/').Replace('/', '\')
     if ($cheminRelatif -like 'modules\*') { return -not ($cheminRelatif -like 'modules\core\*') }
@@ -182,7 +182,7 @@ $nombreFichiersCoeur = 0
 $nombreFichiersModules = 0
 foreach ($fichierDuDepot in (@($fichiersCandidats) + $tousLesFichiersDeTest)) {
     if (Get-EstFichierDeModule $fichierDuDepot.FullName) { $nombreFichiersModules++; continue }
-    if ($fichierDuDepot.Name -eq 'EbAiguillage.owl') { continue }
+    if ($fichierDuDepot.Name -eq 'EbAiguillage.owl' -or $fichierDuDepot.Name -eq 'EbAiguillageSous.owl') { continue }
     $nombreFichiersCoeur++
     if ($dependancesDirectes.ContainsKey($fichierDuDepot.FullName)) { $dependancesDuFichier = $dependancesDirectes[$fichierDuDepot.FullName] }
     else {

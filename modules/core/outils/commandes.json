@@ -11,6 +11,10 @@
 		{ "noms": ["install"], "procedure": "EbExecuteInstall" },
 		{ "noms": ["uninstall"], "procedure": "EbExecuteUninstall" },
 		{ "noms": ["restore"], "procedure": "EbExecuteRestore" },
-		{ "noms": ["upgrade"], "procedure": "EbExecuteUpgrade" }
+		{ "noms": ["upgrade"], "procedure": "EbExecuteUpgrade" },
+		{ "noms": ["route"], "procedure": "EbExecuteRoute" },
+		{ "noms": ["make"], "procedure": "EbExecuteMake" },
+		{ "parent": "make", "noms": ["controller"], "procedure": "EbExecuteMakeControleur" },
+		{ "parent": "make", "noms": ["middleware"], "procedure": "EbExecuteMakeMiddleware" }
 	]
 }

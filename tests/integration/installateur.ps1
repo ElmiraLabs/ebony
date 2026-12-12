@@ -84,7 +84,7 @@ try {
     Verifie "code 0" ($r.Code -eq 0) ("code=" + $r.Code + " " + $r.Sortie)
     Verifie "somme verifiee, et il dit d'ouvrir un NOUVEAU terminal puis ebony doctor" (($r.Sortie -match 'somme SHA-256 verifiee') -and ($r.Sortie -match 'NOUVEAU terminal') -and ($r.Sortie -match 'ebony doctor')) $r.Sortie
     $dossierInstalle = Join-Path $programmes1 ('ebony\' + $version)
-    Verifie "la version est installee, avec INSTALLE et les points d'entree reduits" ((Test-Path -LiteralPath (Join-Path $dossierInstalle 'INSTALLE')) -and (Test-Path -LiteralPath (Join-Path $dossierInstalle '.commandes\doctor\ebony.owl'))) $r.Sortie
+    Verifie "la version est installee, avec INSTALLE" ((Test-Path -LiteralPath (Join-Path $dossierInstalle 'INSTALLE'))) $r.Sortie
     Verifie "le PATH de test contient le dossier bin installe" ((LitPath $nomVariableTest) -like ('*' + $dossierInstalle + '\bin*')) ((LitPath $nomVariableTest))
     Verifie "aucun dossier temporaire ne reste" ((Residus $temp1).Count -eq 0) ((Residus $temp1 | ForEach-Object { $_.Name }) -join ', ')
     $empreinte = EmpreinteDossier $dossierInstalle

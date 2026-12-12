@@ -1,0 +1,65 @@
+// Entrée « Applications installées » en mémoire, pour les tests.
+cEbApplicationsInstalleesFictives est une Classe implemente iEbApplicationsInstallees
+PRIVÉ
+	bPresente        est un booléen = Faux
+	bPanne           est un booléen = Faux
+	sNom             est une chaîne = ""
+	sVersion         est une chaîne = ""
+	sEditeur         est une chaîne = ""
+	sEmplacement     est une chaîne = ""
+	sDesinstallation est une chaîne = ""
+	nDeclarations    est un entier  = 0
+
+	PROCEDURE PUBLIQUE PanneEcriture()
+		:bPanne = Vrai
+	FIN
+
+	PROCEDURE PUBLIQUE NbDeclarations() : entier
+		RENVOYER :nDeclarations
+	FIN
+
+	PROCEDURE PUBLIQUE Nom() : chaîne
+		RENVOYER :sNom
+	FIN
+
+	PROCEDURE PUBLIQUE Version() : chaîne
+		RENVOYER :sVersion
+	FIN
+
+	PROCEDURE PUBLIQUE Editeur() : chaîne
+		RENVOYER :sEditeur
+	FIN
+
+	PROCEDURE PUBLIQUE Emplacement() : chaîne
+		RENVOYER :sEmplacement
+	FIN
+
+	PROCEDURE PUBLIQUE Desinstallation() : chaîne
+		RENVOYER :sDesinstallation
+	FIN
+
+	PROCEDURE PUBLIQUE Declare(Nom est une chaîne, Version est une chaîne, Editeur est une chaîne, Emplacement est une chaîne, Desinstallation est une chaîne)
+		SI :bPanne ALORS
+			ExceptionDéclenche(61, "écriture impossible dans « Applications installées » : accès refusé")
+		FIN
+		:sNom = Nom
+		:sVersion = Version
+		:sEditeur = Editeur
+		:sEmplacement = Emplacement
+		:sDesinstallation = Desinstallation
+		:bPresente = Vrai
+		:nDeclarations = :nDeclarations + 1
+	FIN
+
+	PROCEDURE PUBLIQUE Existe() : booléen
+		RENVOYER :bPresente
+	FIN
+
+	PROCEDURE PUBLIQUE Retire() : booléen
+		SI PAS :bPresente ALORS
+			RENVOYER Faux
+		FIN
+		:bPresente = Faux
+		RENVOYER Vrai
+	FIN
+FIN

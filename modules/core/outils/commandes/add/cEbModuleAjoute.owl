@@ -1,4 +1,4 @@
-// Résultat de « ebony add » : ce qui a été fait pour ajouter un module à un projet ebony existant. Objet valeur immuable, rempli par le constructeur.
+// Résultat de « ebony add » : ce qui a été fait pour ajouter un module. Valeur immuable.
 cEbModuleAjoute est une Classe
 PRIVÉ
 	sModule      est une chaîne            = ""
@@ -55,17 +55,17 @@ PRIVÉ
 		RENVOYER :tabModules
 	FIN
 
-	// Les fichiers et dossiers créés (« ebony/donnees/ » n'y est pas : la bibliothèque du module est notée « ebony/ »), relatifs au projet.
+	// Les fichiers et dossiers créés, relatifs au projet.
 	PROCEDURE PUBLIQUE Crees() : tableau de chaînes
 		RENVOYER :tabCrees
 	FIN
 
-	// Les fichiers qui existaient déjà, que le projet n'avait pas modifiés depuis qu'ebony les avait écrits, et qu'ebony a réécrits (ebony.conf, le registre des composants, les fichiers de configuration).
+	// Les fichiers existants, non modifiés par l'utilisateur, qu'ebony a réécrits.
 	PROCEDURE PUBLIQUE Modifies() : tableau de chaînes
 		RENVOYER :tabModifies
 	FIN
 
-	// Les fichiers de l'utilisateur qu'ebony n'a pas touchés parce qu'ils ne sont plus tels qu'il les avait écrits ; une note dit quoi y ajouter.
+	// Les fichiers modifiés par l'utilisateur, qu'ebony n'a pas touchés ; une note dit quoi y ajouter.
 	PROCEDURE PUBLIQUE Conserves() : tableau de chaînes
 		RENVOYER :tabConserves
 	FIN
@@ -75,7 +75,7 @@ PRIVÉ
 		RENVOYER :tabNotes
 	FIN
 
-	// Les commandes que les fichiers créés demandent de lancer ensuite (celles que leur manifeste nomme, sans doublon, dans l'ordre). « ebony env » n'y est pas : EbEtapesAdd l'ajoute.
+	// Les commandes à lancer ensuite, d'après le manifeste, sans doublon.
 	PROCEDURE PUBLIQUE Etapes() : tableau de chaînes
 		RENVOYER :tabEtapes
 	FIN

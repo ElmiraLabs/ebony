@@ -1,10 +1,12 @@
-// Contenu de AGENTS.md, écrit par « ebony new » et « ebony init » à la racine du projet : fonction pure (aucun accès au disque), testée dans tests/unitaires/commandes/nouveau/.
-// Il aide un assistant de code (ou un nouveau venu) à travailler selon les conventions d'Ebony et à éviter les pièges d'OWL, langage récent que les modèles connaissent mal. Le fichier est ensuite celui du projet : il peut l'adapter.
-// Dans le texte, § remplace un accent grave et ¤ un guillemet droit : OWL altère un accent grave dans une chaîne, et un guillemet fermerait la chaîne.
+// Contenu de AGENTS.md, écrit par « new » et « init » : les conventions d'Ebony pour un assistant de code. Fonction pure.
+// Dans le texte, § remplace un accent grave et ¤ un guillemet droit.
 EbContenuAgents est une CollectionDeProcédures
 
-	// Le contenu d'AGENTS.md, selon le kit : un projet sans base (slim) n'a ni migrations, ni repositories, ni commandes make, migrate et token.
+	// Le contenu d'AGENTS.md selon le kit ; un projet sans base n'a ni migrations ni commandes make, migrate et token.
 	PROCEDURE EbContenuAgentsAvecOptions(sNom est une chaîne, oOptions est un cEbOptionsProjet) : chaîne
+		SI PAS oOptions.ABase() ALORS
+			RENVOYER EbContenuAgentsCoeur(sNom)
+		FIN
 		sLigne   est une chaîne = Caract(10)
 		sContenu est une chaîne = "# AGENTS.md : consignes pour un assistant de code" + sLigne + sLigne
 		sContenu += "Ce projet (" + EbNomPourCode(sNom) + ") est une application OWL créée avec Ebony. Ce fichier est à vous : adaptez-le. Il aide un assistant de code, ou une personne qui arrive, à travailler selon les conventions du projet." + sLigne + sLigne
@@ -14,14 +16,14 @@ EbContenuAgents est une CollectionDeProcédures
 		sContenu += "- Lancez les tests avec §owl test§ (une suite : §owl test -vv --filter <nom du fichier de test>§). OWL recompile tout le projet pour chaque suite : comptez quelques dizaines de secondes." + sLigne + sLigne
 		sContenu += "## La structure" + sLigne + sLigne
 		SI oOptions.ABase() ALORS
-			sContenu += "- §app/http/§ : le service REST et les contrôleurs (les routes). §app/services/§ : les règles métier. §app/donnees/§ : les repositories (SQL et mémoire). §app/domaine/§ : les entités et leurs contrats." + sLigne
+			sContenu += "- §start/§ : le démarrage, avec la porte d'entrée du service (§Service….owl§), vos routes (§Routes.owl§) et les composants des modules (§Composants.owl§). §app/http/§ : les contrôleurs des ressources. §app/services/§ : les règles métier. §app/donnees/§ : les repositories (SQL et mémoire). §app/domaine/§ : les entités et leurs contrats." + sLigne
 			sContenu += "- §database/migrations/§ : une migration par fichier, jouée par §ebony migrate§. §config/env.json§ : le schéma de la configuration (des données, pas du code). §tests/§ : les tests." + sLigne
 		SINON
-			sContenu += "- §app/http/§ : le service REST (les routes). §config/env.json§ : le schéma de la configuration (des données, pas du code). §tests/§ : les tests." + sLigne
+			sContenu += "- §start/§ : le démarrage, avec la porte d'entrée du service (§Service….owl§), vos routes (§Routes.owl§) et les composants des modules (§Composants.owl§). §config/env.json§ : le schéma de la configuration (des données, pas du code). §tests/§ : les tests." + sLigne
 		FIN
 		sContenu += "- §ebony/§ est la bibliothèque d'exécution d'Ebony : **ne la modifiez pas**. Elle est ignorée par git et restaurée par §ebony restore§ ; §ebony upgrade§ l'aligne sur la version installée. Tout le reste est à vous." + sLigne + sLigne
 		SI PAS oOptions.ABase() ALORS
-			sContenu += "Ce projet est un **kit slim** : le cœur d'Ebony seul, sans base de données ni authentification. Les routes sont à écrire à la main dans §app/http/§." + sLigne + sLigne
+			sContenu += "Ce projet est un **kit slim** : le cœur d'Ebony seul, sans base de données ni authentification. Les routes sont à écrire à la main dans §start/Routes.owl§." + sLigne + sLigne
 		FIN
 		sContenu += "## Où écrire quoi" + sLigne + sLigne
 		sContenu += "- **Vérifier ce que le client envoie** (champ obligatoire, format) : dans le **contrôleur**." + sLigne
@@ -59,6 +61,29 @@ EbContenuAgents est une CollectionDeProcédures
 		FIN
 		sContenu = Remplace(sContenu, "§", Caract(96))
 		sContenu = Remplace(sContenu, "¤", Caract(34))
+		RENVOYER sContenu
+	FIN
+
+	// Les consignes d'un projet du cœur seul : des commandes et des règles, la syntaxe d'OWL se lit dans owl gotchas.
+	PROCEDURE EbContenuAgentsCoeur(sNom est une chaîne) : chaîne
+		sLigne   est une chaîne = Caract(10)
+		sContenu est une chaîne = "# AGENTS.md" + sLigne + sLigne
+		sContenu += "Application OWL créée avec Ebony (" + EbNomPourCode(sNom) + "). Ce fichier est à vous : adaptez-le." + sLigne + sLigne
+		sContenu += "## Vérifier" + sLigne + sLigne
+		sContenu += "- §owl --check projet.owl§ après chaque modification." + sLigne
+		sContenu += "- §owl fmt <fichier>§ sur chaque fichier .owl écrit ou modifié." + sLigne
+		sContenu += "- §owl test§ ; une suite : §owl test -vv --filter <fichier de test>§." + sLigne
+		sContenu += "- §ebony doctor§ vérifie l'environnement." + sLigne + sLigne
+		sContenu += "## Structure" + sLigne + sLigne
+		sContenu += "- §start/Routes.owl§ : vos routes, déclarées avec §cEbRouteur§ ; un gestionnaire reçoit un §cEbContexte§." + sLigne
+		sContenu += "- §start/Service….owl§ : la porte d'entrée du service, générée. N'y ajoutez pas de route." + sLigne
+		sContenu += "- §tests/unitaires/§ : les tests." + sLigne
+		sContenu += "- §ebony/§ : la bibliothèque d'exécution. **Ne la modifiez pas** : elle est ignorée par git, §ebony restore§ la restaure." + sLigne + sLigne
+		sContenu += "## Règles" + sLigne + sLigne
+		sContenu += "- Ne devinez pas la syntaxe d'OWL : §owl gotchas§, §owl learn <fiche>§, §owl explain <symbole>§, §owl search <mot>§." + sLigne
+		sContenu += "- Préfixez les noms par la nature de l'objet (§c§ classe, §i§ interface, §s§ chaîne, §n§ entier, §o§ objet) : cela évite les mots réservés d'OWL." + sLigne
+		sContenu += "- N'écrivez aucun secret dans le code, les messages d'erreur ou le journal." + sLigne
+		sContenu = Remplace(sContenu, "§", Caract(96))
 		RENVOYER sContenu
 	FIN
 FIN

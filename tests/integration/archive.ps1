@@ -89,11 +89,6 @@ try {
     Verifie "aucun dossier .git ni tests ni docs dans l'archive" (-not (Test-Path -LiteralPath (Join-Path $dossierArchive '.git')) -and -not (Test-Path -LiteralPath (Join-Path $dossierArchive 'tests')) -and -not (Test-Path -LiteralPath (Join-Path $dossierArchive 'docs'))) ''
     $lanceurExtrait = Join-Path $dossierArchive 'bin\ebony.cmd'
     Verifie "bin\ebony.cmd est present" (Test-Path -LiteralPath $lanceurExtrait) ''
-    # Points d'entree reduits par commande (.commandes) : dans l'archive, un mini-projet complet par commande.
-    . (Join-Path $depot 'scripts\commandes-ebony.ps1')
-    $commandesAttendues = @(Get-CommandesAiguillage (Join-Path $depot 'src\commandes\EbAiguillage.owl')) + @('aide')
-    $commandesManquantes = @($commandesAttendues | Where-Object { -not ((Test-Path -LiteralPath (Join-Path $dossierArchive ('.commandes\' + $_ + '\ebony.owl'))) -and (Test-Path -LiteralPath (Join-Path $dossierArchive ('.commandes\' + $_ + '\projet.owl'))) -and (Test-Path -LiteralPath (Join-Path $dossierArchive ('.commandes\' + $_ + '\EbAiguillage.owl')))) })
-    Verifie "l'archive contient un point d'entree reduit par commande, et pour l'aide (.commandes)" ($commandesManquantes.Count -eq 0) ("manquants : " + ($commandesManquantes -join ', '))
 
     $travail = Join-Path $espace 'travail'
     New-Item -ItemType Directory -Path $travail | Out-Null
@@ -116,7 +111,6 @@ try {
     Verifie "le dossier de la version est cree" (Test-Path -LiteralPath $dossierInstalle) $r.Sortie
     $marqueur = Join-Path $dossierInstalle 'INSTALLE'
     Verifie "le marqueur INSTALLE contient la version" ((Test-Path -LiteralPath $marqueur) -and ((Get-Content -LiteralPath $marqueur -TotalCount 1).Trim() -ceq $version)) ''
-    Verifie "l'installation a copie les points d'entree reduits (.commandes\doctor et .commandes\new)" ((Test-Path -LiteralPath (Join-Path $dossierInstalle '.commandes\doctor\ebony.owl')) -and (Test-Path -LiteralPath (Join-Path $dossierInstalle '.commandes\new\ebony.owl'))) ''
     Verifie "le PATH de test contient le dossier bin installe" ((LitPath $nomVariableTest) -like ('*' + $dossierInstalle + '\bin*')) ''
     $empreinteAvant = EmpreinteDossier $dossierInstalle
     $r = LanceEbony $lanceurExtrait $travail @('install') $environnement
@@ -130,7 +124,7 @@ try {
     $r = LanceEbony $lanceurInstalle $travail @('new', 'boutique') $environnement
     Verifie "ebony new boutique : code 0" ($r.Code -eq 0) ("code=" + $r.Code + " " + $r.Sortie)
     $projetCree = Join-Path $travail 'boutique'
-    Verifie "le projet contient ebony.conf, projet.owl et le service" ((Test-Path -LiteralPath (Join-Path $projetCree 'ebony.conf')) -and (Test-Path -LiteralPath (Join-Path $projetCree 'projet.owl')) -and (Test-Path -LiteralPath (Join-Path $projetCree 'app\http\ServiceBoutique.owl'))) ''
+    Verifie "le projet contient ebony.conf, projet.owl et le service" ((Test-Path -LiteralPath (Join-Path $projetCree 'ebony.conf')) -and (Test-Path -LiteralPath (Join-Path $projetCree 'projet.owl')) -and (Test-Path -LiteralPath (Join-Path $projetCree 'start\ServiceBoutique.owl'))) ''
     Verifie "ebony.conf note la version de l'archive comme minimum" ((Get-Content -LiteralPath (Join-Path $projetCree 'ebony.conf') -Raw) -match ('"version":\s*"' + [regex]::Escape($version) + '"')) ''
     Push-Location $projetCree
     try {

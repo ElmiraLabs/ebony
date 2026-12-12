@@ -1,5 +1,4 @@
-// Ce que l'utilisateur a demandé à « ebony add » : le module à ajouter et, facultativement, la base de données (--base). Objet valeur immuable, rempli par le constructeur.
-// Les valeurs sont déjà vérifiées par EbAnalyseArgumentsAdd.
+// Ce que l'utilisateur a demandé à « ebony add » : le module et, facultativement, la base. Valeur immuable.
 cEbDemandeAdd est une Classe
 PRIVÉ
 	sModule est une chaîne = ""

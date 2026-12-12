@@ -1,0 +1,20 @@
+EbCommandeRoute est une CollectionDeProcédures
+
+	// Racine de composition de « route » : « ebony route list » affiche les routes du projet du dossier courant.
+	// Erreurs : 25, 30, 31, 62, 63 et 64.
+	PROCEDURE EbExecuteRoute()
+		tabArgs est un tableau de chaînes = EbListeArgumentsApres("route")
+		SI tabArgs..Occurrence = 0 _OU_ tabArgs[1] <> "list" ALORS
+			ExceptionDéclenche(25, "Usage : ebony route list. Affiche les routes déclarées par le projet du dossier courant.")
+		FIN
+		oSysteme    est un cEbSystemeFichiersReel
+		oProgrammes est un cEbProgrammesReels
+		oListe      est un cEbListeRoutes(oSysteme, oSysteme, oProgrammes)
+		tabRoutes   est un tableau de chaînes                              = oListe.Execute()
+		sNote       est une chaîne                                         = ""
+		SI oListe.ScriptEcrit() ALORS
+			sNote = EbNoteScriptEcrit(EbNomScriptRoutes())
+		FIN
+		Trace(EbTexteRoutes(tabRoutes, sNote))
+	FIN
+FIN

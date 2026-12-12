@@ -1,8 +1,7 @@
 // Outils sur les chemins : fonctions pures (sans accès au disque), testées dans tests/unitaires/systeme/.
 EbChemin est une CollectionDeProcédures
 
-	// Vrai si le texte contient au moins un caractère dont le code dépasse 127.
-	// Sous Windows, owl n'ouvre pas un chemin qui en contient un (rapport 2026-10-chemins-non-ascii).
+	// Vrai si le texte contient un caractère dont le code dépasse 127.
 	PROCEDURE EbContientNonAscii(sTexte est une chaîne) : booléen
 		POUR i = 1 À Taille(sTexte)
 			SI Asc(Milieu(sTexte, i, 1)) > 127 ALORS
@@ -12,8 +11,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER Faux
 	FIN
 
-	// Le séparateur d'un chemin : « / » s'il part de la racine de Linux (« /root/essai »), « \ » sinon (chemins Windows, relatifs ou « C:\ »). Un chemin garde donc le style dans lequel il est arrivé :
-	// sous Linux, les messages et les appels au système voient « /root/essai », jamais « \root\essai ».
+	// Le séparateur d'un chemin : « / » s'il part de la racine de Linux, « \ » sinon.
 	PROCEDURE EbSeparateurChemin(sChemin est une chaîne) : chaîne
 		SI Gauche(sChemin, 1) = "/" ALORS
 			RENVOYER "/"
@@ -21,7 +19,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER "\"
 	FIN
 
-	// Forme comparable d'un chemin : barres ramenées au séparateur du chemin (« \ » pour Windows, « / » pour Linux), barre finale retirée (sauf pour une racine « C:\ » ou « / »).
+	// Forme comparable d'un chemin : séparateur unifié, barre finale retirée (sauf pour une racine).
 	PROCEDURE EbNormaliseChemin(sChemin est une chaîne) : chaîne
 		sSep    est une chaîne = EbSeparateurChemin(sChemin)
 		sNormal est une chaîne = Remplace(sChemin, "/", "\")
@@ -36,7 +34,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER sNormal
 	FIN
 
-	// Chemin d'un fichier dans un dossier : une seule barre entre les deux, que le dossier se termine par une barre ou non (racine « D:\ » ou « D:/ » comprise). Sous Linux, les « \ » du nom deviennent « / ».
+	// Chemin d'un fichier dans un dossier, avec une seule barre entre les deux.
 	PROCEDURE EbJointChemin(sDossier est une chaîne, sNom est une chaîne) : chaîne
 		sBase est une chaîne = EbNormaliseChemin(sDossier)
 		sSep  est une chaîne = EbSeparateurChemin(sBase)
@@ -49,7 +47,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER sBase + sSep + sNom
 	FIN
 
-	// Dossier qui contient le chemin : C:\a\b → C:\a ; C:\a → C:\ (la racine garde sa barre) ; C:\ → C:\ ; /a/b → /a ; /a → / ; un nom sans barre → « ». Barres « / » acceptées pour Windows, barre finale ignorée.
+	// Dossier qui contient le chemin (« C:\a\b » rend « C:\a ») ; vide pour un nom sans barre.
 	PROCEDURE EbParentChemin(sChemin est une chaîne) : chaîne
 		sNormal   est une chaîne = EbNormaliseChemin(sChemin)
 		sSep      est une chaîne = EbSeparateurChemin(sNormal)
@@ -72,7 +70,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER Gauche(sNormal, nDerniere - 1)
 	FIN
 
-	// Nom du dernier élément du chemin : C:\a\mon-app → mon-app (barre finale ignorée, « / » acceptée pour Windows). Vide pour une racine de disque (C:\), la racine de Linux ou un chemin vide.
+	// Nom du dernier élément du chemin ; vide pour une racine ou un chemin vide.
 	PROCEDURE EbNomDernierElement(sChemin est une chaîne) : chaîne
 		sNormal est une chaîne = EbNormaliseChemin(sChemin)
 		SI EbEstRacineDisque(sNormal) ALORS
@@ -88,8 +86,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER Droite(sNormal, Taille(sNormal) - nDerniere)
 	FIN
 
-	// Vrai si les deux chemins désignent le même dossier à l'écriture près : barres « / » ou « \ », barre finale, et majuscules pour un chemin Windows (un chemin Linux distingue la casse).
-	// Les accents comptent (« é » et « e » sont deux dossiers différents).
+	// Vrai si les deux chemins désignent le même dossier (casse ignorée pour Windows, accents comptés).
 	PROCEDURE EbMemeChemin(sPremier est une chaîne, sSecond est une chaîne) : booléen
 		sA est une chaîne = EbNormaliseChemin(sPremier)
 		sB est une chaîne = EbNormaliseChemin(sSecond)
@@ -99,7 +96,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER sA ~= sB
 	FIN
 
-	// Vrai si le chemin est exactement la racine d'un disque Windows (« C: », « C:\ » ou « C:/ ») ou celle du système de fichiers de Linux (« / », écrite « \ » en interne).
+	// Vrai si le chemin est la racine d'un disque Windows ou celle de Linux.
 	PROCEDURE EbEstRacineDisque(sChemin est une chaîne) : booléen
 		SI sChemin = "\" OU sChemin = "/" ALORS
 			RENVOYER Vrai
@@ -121,8 +118,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER Vrai
 	FIN
 
-	// Le chemin tel que le système le veut : ebony écrit ses chemins avec « \ » (forme interne, celle de Windows) ; sous Linux, où fSep() rend « / », on remplace.
-	// Le séparateur est un paramètre pour que la fonction reste pure (testée sous Windows avec « / »).
+	// Le chemin au séparateur donné ; le séparateur est un paramètre pour garder la fonction pure.
 	PROCEDURE EbVersNatif(sChemin est une chaîne, sSeparateur est une chaîne) : chaîne
 		SI sSeparateur = "/" ALORS
 			RENVOYER Remplace(sChemin, "\", "/")
@@ -130,7 +126,7 @@ EbChemin est une CollectionDeProcédures
 		RENVOYER sChemin
 	FIN
 
-	// EbVersNatif avec le séparateur du système où tourne owl (fSep()). Seul cet appel n'est pas pur : le test se fait sous Linux (tests/integration/linux.sh).
+	// EbVersNatif avec le séparateur du système (fSep()).
 	PROCEDURE EbCheminDuSysteme(sChemin est une chaîne) : chaîne
 		RENVOYER EbVersNatif(sChemin, fSep())
 	FIN

@@ -1,5 +1,4 @@
-// Tests de EbLectureManifeste : les variables d'environnement qu'un module déclare dans son manifeste (modules/<nom>/execution/modules/<nom>.json), lues comme des DONNÉES.
-// Aucun disque : le texte du manifeste est passé en argument. Une entrée invalide est une exception de code 22 qui la nomme.
+// Tests de EbLectureManifeste : les variables d'environnement déclarées par un manifeste, lues sans disque ; une entrée invalide lève (22).
 
 // Un manifeste valide avec une variable de type liste et une variable secrète sans défaut.
 PROCEDURE EbTestManifesteDeuxVariables() : chaîne
@@ -126,7 +125,7 @@ PROCEDURE scenario_lit_les_fichiers()
 	dbgVérifieEgalité((EbFichiersDuManifeste(`{ "nom": "essai" }`, "essai.json", "essai"))..Occurrence, 0, "sans fichiers : aucun")
 FIN
 
-// Un fichier de manifeste ne peut être écrit que dans config/ ou database/ : tout autre chemin (ailleurs, « .. », chemin absolu, « \ », « : », nom vide) est refusé (22), de même qu'une option inconnue, des lignes absentes, un jeton sans l'option auth et une autre accolade.
+// Un fichier de manifeste ne s'écrit que dans config/ ou database/ ; tout autre chemin, une option inconnue ou des lignes absentes sont refusés (22).
 PROCEDURE scenario_fichiers_invalides_refuses()
 	sBon est une chaîne = `"lignes": [ "X" ]`
 	dbgVérifieEgalité(EbTestRefusFichier(`{ "fichiers": [ { "chemin": "config/Auth.owl", ` + sBon + ` } ] }`), "", "config/Auth.owl : valide")
@@ -147,7 +146,7 @@ PROCEDURE scenario_fichiers_invalides_refuses()
 	dbgVérifieEgalité(EbTestRefusFichier(`{ "fichiers": [ { "chemin": "config/Auth.owl", "option": "auth", "lignes": [ "A {table_utilisateurs}" ] } ] }`), "", "jeton avec l'option auth : valide")
 FIN
 
-// Les membres facultatifs d'un fichier : la capacité que le fournisseur doit offrir, la politique si le fichier existe, la commande qui seule l'écrit et l'étape à lancer ensuite. Sans eux : aucune exigence, conflit refusé.
+// Les membres facultatifs d'un fichier : capacité, politique si le fichier existe, commande et étape ; sans eux, aucune exigence et conflit refusé.
 PROCEDURE scenario_lit_capacite_existant_commande_etape()
 	tabSimple est un tableau          = EbFichiersDuManifeste(`{ "fichiers": [ { "chemin": "config/A.owl", "lignes": [ "X" ] } ] }`, "essai.json", "essai")
 	oSimple   est un cEbFichierModule = tabSimple[1]
@@ -166,7 +165,7 @@ PROCEDURE scenario_lit_capacite_existant_commande_etape()
 	dbgVérifieVrai(oResolu.Conserve(), "Resolue garde la politique")
 FIN
 
-// Chaque membre facultatif mal écrit est refusé (22) en nommant l'entrée : capacité invalide, existant inconnu, commande inconnue, étape qui n'est pas une commande d'ebony (rien ne doit y être injecté).
+// Chaque membre facultatif mal écrit est refusé (22) en nommant l'entrée.
 PROCEDURE scenario_membres_facultatifs_invalides_refuses()
 	dbgVérifieEgalité(Gauche(EbTestRefusFichier(`{ "fichiers": [ { "chemin": "config/A.owl", "capacite": "Gros Mot", "lignes": [ "X" ] } ] }`), 3), "22|", "capacité invalide")
 	dbgVérifieEgalité(Gauche(EbTestRefusFichier(`{ "fichiers": [ { "chemin": "config/A.owl", "capacite": 7, "lignes": [ "X" ] } ] }`), 3), "22|", "capacité qui n'est pas un texte")

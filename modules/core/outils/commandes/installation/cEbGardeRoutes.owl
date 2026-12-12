@@ -1,6 +1,5 @@
-// Le garde que des modules fournissent pour les routes générées (manifeste « routes ») : des lignes de code OWL que « ebony make resource » écrit TELLES QUELLES dans le contrôleur, sans connaître le module
-// ni ce que font ces lignes. Proprietes() : les lignes à ajouter dans le bloc PROPRIETES du service (une propriété par ligne). Procedures() : les lignes à ajouter dans le corps du service, à un cran d'indentation
-// (les tabulations relatives sont dans le texte ; une ligne vide est une ligne vide). Sans aucune ligne, les routes sont OUVERTES. Objet valeur immuable, rempli par le constructeur.
+// Le garde que des modules fournissent pour les routes générées : des lignes de code OWL recopiées telles quelles dans le contrôleur.
+// Proprietes() va dans le bloc PROPRIETES du service, Procedures() dans son corps. Sans ligne, les routes sont ouvertes. Valeur immuable.
 cEbGardeRoutes est une Classe
 PRIVÉ
 	tabProprietes est un tableau de chaînes
@@ -30,7 +29,7 @@ PRIVÉ
 		RENVOYER :tabProprietes..Occurrence > 0 OU :tabProcedures..Occurrence > 0
 	FIN
 
-	// Le garde de deux modules l'un après l'autre : les lignes de l'autre suivent les nôtres (objet valeur : rien n'est modifié).
+	// Le garde de deux modules l'un après l'autre : les lignes de l'autre suivent les nôtres.
 	PROCEDURE PUBLIQUE Suivi(oAutre est un cEbGardeRoutes) : cEbGardeRoutes
 		tabP est un tableau de chaînes
 		tabC est un tableau de chaînes

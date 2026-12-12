@@ -1,30 +1,22 @@
-// « ebony add <module> » : ajoute un module d'ebony (burin, auth…) à un projet ebony qui existe déjà, dans le dossier d'où l'utilisateur a lancé ebony. C'est le même chemin que « ebony new --kit » : le projet obtenu est celui qu'un
-// « ebony new » avec ce module aurait écrit, aux membres kit près (critère de réussite : un projet slim, puis « add burin », puis « add auth » redonne un projet api neuf).
-//   - Copie la bibliothèque du module dans ebony/ (sans toucher au reste) et ajoute le module à « modules » d'ebony.conf (base.fournisseur aussi quand le module a besoin d'une base).
-//   - Écrit les fichiers que le module déclare (manifeste), sans jamais écraser un fichier existant.
-//   - Réécrit en entier les fichiers qu'ebony avait écrits SEULEMENT s'ils sont encore tels qu'ebony les avait écrits pour les modules d'avant (config/env.json, .env.exemple, .env.secrets.exemple, app/Composants.owl) ;
-//     sinon ils sont conservés tels quels et une note dit quoi y ajouter. Le service du projet n'est jamais modifié.
-//   - Tout est vérifié AVANT d'écrire. Ordre des écritures : bibliothèque, fichiers, ebony.conf en dernier (sa présence dans « modules » dit que l'ajout est terminé).
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 30 OWL mal placé, 31 pas un projet ebony, 32 ebony.conf illisible, 22 installation d'ebony illisible, 36 ebony installé plus ancien que le projet, 54 module inconnu, 55 dépendance manquante, 56 ebony/ inadapté,
-// 57 écriture interrompue, 58 module déjà dans le projet, 59 ebony.conf ne note pas ses modules (projet ancien), 28 conflit, 25 --base refusé.
+// « ebony add <module> » : ajoute un module au projet ebony du dossier courant, comme l'aurait fait « ebony new --kit ».
+// Tout est vérifié avant d'écrire ; ebony.conf est écrit en dernier. Les erreurs sont des exceptions de code 22, 25, 28, 30 à 32, 36 et 54 à 59.
 cEbAjoutModule est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
-	// Les choix d'un projet pour une liste de modules : sa base et les variables que ces modules déclarent (celles qui s'appliquent à cette base) (ce dont dépendent config/env.json et les .env.exemple).
+	// Les choix d'un projet pour une liste de modules : sa base et les variables qu'ils déclarent.
 	PROCEDURE PRIVÉE OptionsDesModules(sKit est une chaîne, sBase est une chaîne, tabModules est un tableau de chaînes) : cEbOptionsProjet
 		oInstallee est un cEbBibliothequeInstallee(:oSysteme)
 		oInstallee.Choisit(tabModules)
 		tabVide  est un tableau
-		oBrutes  est un cEbOptionsProjet = cEbOptionsProjet(sKit, sBase, Faux, "")
-		oOptions est un cEbOptionsProjet = oBrutes.AvecModules(oInstallee.VariablesModules(sBase), tabVide)
+		oBrutes  est un cEbOptionsProjet                                                                     = cEbOptionsProjet(sKit, sBase, Faux, "")
+		oOptions est un cEbOptionsProjet <- oBrutes.AvecModules(oInstallee.VariablesModules(sBase), tabVide)
 		RENVOYER oOptions
 	FIN
 
@@ -35,8 +27,7 @@ PRIVÉ
 		RENVOYER oInstallee.ComposantsModules()
 	FIN
 
-	// L'état d'un fichier qu'ebony gère : « cree » s'il manque, « rien » s'il n'y a rien à changer, « modifie » s'il est encore tel qu'ebony l'avait écrit pour les modules d'avant (on peut le réécrire),
-	// « conserve » s'il a été changé par l'utilisateur. Les fins de ligne CR sont ignorées (un éditeur peut les avoir ajoutées).
+	// L'état d'un fichier géré : « cree », « rien », « modifie » (encore tel qu'ebony l'avait écrit) ou « conserve ».
 	PROCEDURE PRIVÉE LectureEtatFichier(sChemin est une chaîne, sAvant est une chaîne, sApres est une chaîne) : chaîne
 		SI PAS :oSysteme.FichierExiste(sChemin) ALORS
 			RENVOYER "cree"
@@ -54,7 +45,7 @@ PRIVÉ
 		RENVOYER "conserve"
 	FIN
 
-	// Les noms des variables de tabApres absentes de tabAvant, séparés par des virgules ; avec bSecret, seulement les secrètes, sinon seulement les autres.
+	// Les noms des variables de tabApres absentes de tabAvant, séparés par des virgules ; bSecret ne garde que les secrètes.
 	PROCEDURE PRIVÉE VariablesNouvelles(tabAvant est un tableau, tabApres est un tableau, bSecret est un booléen) : chaîne
 		sNoms est une chaîne = ""
 		POUR TOUT oApres DE tabApres
@@ -106,6 +97,9 @@ PRIVÉ
 			FIN
 		FIN
 		SI PAS bInstalle ALORS
+			SI oInstallee.ModulesInstalles()..Occurrence = 0 ALORS
+				ExceptionDéclenche(54, "Le module « " + sModule + " » n'existe pas : cet ebony ne contient que le cœur, aucun module n'est disponible.")
+			FIN
 			ExceptionDéclenche(54, "Le module « " + sModule + " » n'existe pas dans l'ebony installé. Modules qu'on peut ajouter : " + EbListeVirgules(oInstallee.ModulesInstalles()) + ".")
 		FIN
 		POUR TOUT sDeja DE tabAvant
@@ -129,7 +123,7 @@ PRIVÉ
 			ExceptionDéclenche(55, "Le module « " + sModule + " » a besoin de : " + sManquantes + ". Ajoutez-le d'abord (par exemple « ebony add " + Gauche(sManquantes, Position(sManquantes + ",", ",") - 1) + " »).")
 		FIN
 
-		// La bibliothèque du projet : ebony/ doit être celle de l'ebony installé (comme pour « ebony upgrade »), sinon le module copié ne s'accorderait pas avec le reste.
+		// La bibliothèque du projet, qui doit être celle de l'ebony installé.
 		sDestination    est une chaîne = EbJointChemin(sLancement, "ebony")
 		sFichierVersion est une chaîne = EbJointChemin(sDestination, "VERSION")
 		sLocale         est une chaîne = ""
@@ -159,7 +153,7 @@ PRIVÉ
 			FIN
 		FIN
 
-		// La base : un module qui en a besoin prend celle du projet, ou celle de --base (le défaut du module qui offre les fournisseurs) si le projet n'en a pas encore ; --base ne change jamais la base d'un projet.
+		// La base du projet, ou celle de --base si le projet n'en a pas encore.
 		sBaseConf est une chaîne = EbBaseDeLaConf(sTexteConf)
 		sBase     est une chaîne = sBaseConf
 		SI bABase ET sBaseConf = "" ALORS
@@ -195,10 +189,10 @@ PRIVÉ
 			TableauAjoute(tabApres, sDeja)
 		FIN
 		TableauAjoute(tabApres, sModule)
-		oAvant est un cEbOptionsProjet = :OptionsDesModules(sKit, sBaseConf, tabAvant)
-		oApres est un cEbOptionsProjet = :OptionsDesModules(sKit, sBase, tabApres)
+		oAvant est un cEbOptionsProjet <- :OptionsDesModules(sKit, sBaseConf, tabAvant)
+		oApres est un cEbOptionsProjet <- :OptionsDesModules(sKit, sBase, tabApres)
 
-		// Les fichiers du module. Un fichier qui exige une capacité (« capacite ») n'est écrit que si le fournisseur du projet l'offre (le manifeste du module qui l'offre le dit) : sinon une note le dit.
+		// Les fichiers du module ; un fichier qui exige une capacité n'est écrit que si le fournisseur l'offre.
 		tabNotes    est un tableau de chaînes
 		tabFichiers est un tableau            = EbFichiersAEcrire(oModuleSeul.FichiersModules(), oApres, "add", oInstallee.Fournisseurs())
 		POUR TOUT sCapacite DE EbCapacitesNonOffertes(oModuleSeul.FichiersModules(), oApres, "add", oInstallee.Fournisseurs())
@@ -210,7 +204,8 @@ PRIVÉ
 		sSchemaEnv         est une chaîne = EbJointChemin(sConfigDossier, "env.json")
 		sEnvExemple        est une chaîne = EbJointChemin(sLancement, ".env.exemple")
 		sSecretsExemple    est une chaîne = EbJointChemin(sLancement, ".env.secrets.exemple")
-		sApp               est une chaîne = EbJointChemin(sLancement, "app")
+		sDossierReg        est une chaîne = EbDossierRegistre(:oSysteme, sLancement)
+		sApp               est une chaîne = EbJointChemin(sLancement, sDossierReg)
 		sRegistre          est une chaîne = EbJointChemin(sApp, "Composants.owl")
 		sSchemaAvant       est une chaîne = EbContenuSchemaEnv(sDossier, oAvant)
 		sSchemaApres       est une chaîne = EbContenuSchemaEnv(sDossier, oApres)
@@ -220,13 +215,13 @@ PRIVÉ
 		sSecretsApres      est une chaîne = EbContenuSecretsExemple(oApres)
 		tabComposantsAvant est un tableau = :ComposantsDesModules(tabAvant)
 		tabComposantsApres est un tableau = :ComposantsDesModules(tabApres)
-		// Un registre écrit par la 0.1.5 ou avant (procédure « …Fabriques ») garde sa forme : le service du projet l'appelle sous ce nom, et ebony ne touche pas au service.
+		// Un registre ancien garde sa forme : ebony ne touche pas au service du projet.
 		bRegistreAncien est un booléen = Faux
 		SI :oSysteme.FichierExiste(sRegistre) ALORS
 			bRegistreAncien = EbRegistreAncien(:oSysteme.LitTexte(sRegistre), sIdentifiant)
 		FIN
-		sRegistreAvant est une chaîne = EbAligneDeclarations(EbContenuComposantsForme(sIdentifiant, tabComposantsAvant, oAvant, bRegistreAncien))
-		sRegistreApres est une chaîne = EbAligneDeclarations(EbContenuComposantsForme(sIdentifiant, tabComposantsApres, oApres, bRegistreAncien))
+		sRegistreAvant est une chaîne = EbTexteOwlGenere(EbContenuComposantsForme(sIdentifiant, tabComposantsAvant, oAvant, bRegistreAncien))
+		sRegistreApres est une chaîne = EbTexteOwlGenere(EbContenuComposantsForme(sIdentifiant, tabComposantsApres, oApres, bRegistreAncien))
 		sEtatSchema    est une chaîne = :LectureEtatFichier(sSchemaEnv, sSchemaAvant, sSchemaApres)
 		sEtatEnv       est une chaîne = :LectureEtatFichier(sEnvExemple, sEnvAvant, sEnvApres)
 		sEtatSecrets   est une chaîne = :LectureEtatFichier(sSecretsExemple, sSecretsAvant, sSecretsApres)
@@ -236,13 +231,21 @@ PRIVÉ
 			sEtatRegistre = "rien"
 		FIN
 
+		// Le service est réécrit seulement s'il est encore tel qu'ebony l'avait écrit, sinon une note le dit.
+		sBaseUrl     est une chaîne = EbBaseUrlDuKit(sKit)
+		sService     est une chaîne = EbJointChemin(EbJointChemin(sLancement, "start"), EbNomService(sIdentifiant) + ".owl")
+		sEtatService est une chaîne = "rien"
+		SI sEtatRegistre = "cree" ET :oSysteme.FichierExiste(sService) ALORS
+			sEtatService = :LectureEtatFichier(sService, EbTexteOwlGenere(EbContenuServiceProjet(sIdentifiant, sBaseUrl, Faux)), EbTexteOwlGenere(EbContenuServiceProjet(sIdentifiant, sBaseUrl, Vrai)))
+		FIN
+
 		// Conflits : tous listés d'un coup, avant la moindre écriture.
 		sConflits est une chaîne = ""
 		POUR TOUT sConflit DE oInstallee.ConflitsCopieModule(sDestination, sModule)
 			sConflits += EbSeparateur(sConflits) + "ebony/" + sConflit
 		FIN
 		SI sEtatRegistre = "cree" ET :oSysteme.FichierExiste(sApp) ALORS
-			sConflits += EbSeparateur(sConflits) + "app (un fichier porte ce nom)"
+			sConflits += EbSeparateur(sConflits) + sDossierReg + " (un fichier porte ce nom)"
 		FIN
 		POUR TOUT oFichierModule DE tabFichiers
 			SI PAS oFichierModule.Conserve() ET :oSysteme.FichierExiste(EbJointChemin(sLancement, Remplace(oFichierModule.Chemin(), "/", "\"))) ALORS
@@ -326,15 +329,20 @@ PRIVÉ
 			FIN
 		FIN
 		SI sEtatRegistre = "cree" ALORS
-			TableauAjoute(tabCrees, "app/Composants.owl")
-			TableauAjoute(tabNotes, "app/Composants.owl liste les composants des modules du projet (la base de données, par exemple) ; Ebony le gère. Votre service doit l'appeler pour les démarrer : dans son FinInitialisation, après la création de oApp, ajoutez « POUR TOUT oComposant DE " + EbNomComposantsDeclares(sIdentifiant) + "() », puis « oApp.Ajoute(oComposant) » et « FIN ». Si votre service crée déjà ces composants lui-même (projet créé avant le registre), retirez ces lignes : ils démarreraient deux fois.")
+			TableauAjoute(tabCrees, sDossierReg + "/Composants.owl")
+			SI sEtatService = "modifie" ALORS
+				TableauAjoute(tabModifies, "start/" + EbNomService(sIdentifiant) + ".owl")
+			FIN
+			SI sEtatService <> "modifie" ALORS
+				TableauAjoute(tabNotes, sDossierReg + "/Composants.owl liste les composants des modules du projet (la base de données, par exemple) ; Ebony le gère. Votre service doit l'appeler pour les démarrer : dans son FinInitialisation, après la création de oApp, ajoutez « POUR TOUT oComposant DE " + EbNomComposantsDeclares(sIdentifiant) + "() », puis « oApp.Ajoute(oComposant) » et « FIN ». Si votre service crée déjà ces composants lui-même (projet créé avant le registre), retirez ces lignes : ils démarreraient deux fois.")
+			FIN
 		FIN
 		SI sEtatRegistre = "modifie" ALORS
-			TableauAjoute(tabModifies, "app/Composants.owl")
+			TableauAjoute(tabModifies, sDossierReg + "/Composants.owl")
 		FIN
 		SI sEtatRegistre = "conserve" ALORS
-			TableauAjoute(tabConserves, "app/Composants.owl")
-			// Les noms de SON fichier : l'ancien registre (0.1.5 et avant) s'appelle « …Fabriques » et range ses composants dans « tabFabriques ».
+			TableauAjoute(tabConserves, sDossierReg + "/Composants.owl")
+			// Les noms du fichier de registre existant (ancien ou nouveau).
 			sNomProcedureRegistre est une chaîne = EbNomComposantsDeclares(sIdentifiant)
 			sNomTableauRegistre   est une chaîne = "tabComposants"
 			SI bRegistreAncien ALORS
@@ -345,14 +353,20 @@ PRIVÉ
 			POUR TOUT oComposant DE tabComposantsApres
 				nRang++
 				SI oComposant.Module() = sModule ALORS
-					TableauAjoute(tabNotes, "Votre app/Composants.owl n'a pas été modifié (il n'est plus tel qu'ebony l'avait écrit). Dans " + sNomProcedureRegistre + "(), ajoutez « " + EbLigneCreationComposant(oComposant, nRang, oApres) + " » et « TableauAjoute(" + sNomTableauRegistre + ", oComposant" + nRang + ") », à la place qui convient à l'ordre de démarrage.")
+					TableauAjoute(tabNotes, "Votre " + sDossierReg + "/Composants.owl n'a pas été modifié (il n'est plus tel qu'ebony l'avait écrit). Dans " + sNomProcedureRegistre + "(), ajoutez « " + EbLigneCreationComposant(oComposant, nRang, oApres) + " » et « TableauAjoute(" + sNomTableauRegistre + ", oComposant" + nRang + ") », à la place qui convient à l'ordre de démarrage.")
 				FIN
 			FIN
 		FIN
 		TableauAjoute(tabModifies, "ebony.conf")
 
+		// Le contexte de requête est réassemblé avec tous les modules, pour voir un conflit de nom avant d'écrire.
+		oContexte est un cEbBibliothequeInstallee(:oSysteme)
+		oContexte.Choisit(EbModulesDeLaConf(sNouvelleConf))
+		oContexte.VerifieContexte()
+
 		QUAND EXCEPTION DANS
 			oInstallee.CopieModule(:oEcriture, sDestination, sModule)
+			oContexte.AssembleContexte(:oEcriture, sDestination)
 			SI sEtatSchema = "cree" OU sEtatSchema = "modifie" ALORS
 				:oEcriture.CreeDossier(sConfigDossier)
 			FIN
@@ -369,11 +383,14 @@ PRIVÉ
 				:oEcriture.CreeDossier(sApp)
 				:oEcriture.EcritTexte(sRegistre, sRegistreApres)
 			FIN
+			SI sEtatService = "modifie" ALORS
+				:oEcriture.EcritTexte(sService, EbTexteOwlGenere(EbContenuServiceProjet(sIdentifiant, sBaseUrl, Vrai)))
+			FIN
 			POUR TOUT oFichierModule DE tabFichiers
 				sFichierModule est une chaîne = EbJointChemin(sLancement, Remplace(oFichierModule.Chemin(), "/", "\"))
 				SI PAS oFichierModule.Conserve() OU PAS :oSysteme.FichierExiste(sFichierModule) ALORS
 					:oEcriture.CreeDossier(EbParentChemin(sFichierModule))
-					:oEcriture.EcritTexte(sFichierModule, EbAligneDeclarations(oFichierModule.Contenu()))
+					:oEcriture.EcritTexte(sFichierModule, EbTexteOwlGenere(oFichierModule.Contenu()))
 				FIN
 			FIN
 			:oEcriture.EcritTexte(sConf, sNouvelleConf)

@@ -1,0 +1,51 @@
+// « ebony route list » : les routes du projet du dossier courant, sans démarrer le service ; lance « owl ebony-routes.owl » et lit sa sortie.
+// Erreurs : 30 OWL mal placé, 31 pas un projet ebony, 62 identifiant manquant, 63 owl introuvable, 64 script en échec.
+cEbListeRoutes est une Classe
+PRIVÉ
+	oLecture     est un iEbSystemeFichiers
+	oEcriture    est un iEbEcritureFichiers
+	oProgrammes  est un iEbProgrammes
+	bScriptEcrit est un booléen             = Faux
+
+	PROCEDURE Constructeur(lecture est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers, programmes est un iEbProgrammes)
+		:oLecture <- lecture
+		:oEcriture <- ecriture
+		:oProgrammes <- programmes
+	FIN
+
+	// Vrai si Execute() vient d'écrire le script (première utilisation dans ce projet).
+	PROCEDURE PUBLIQUE ScriptEcrit() : booléen
+		RENVOYER :bScriptEcrit
+	FIN
+
+	// Une ligne par route, dans l'ordre de déclaration. Vide si le projet n'a aucune route.
+	PROCEDURE PUBLIQUE Execute() : tableau de chaînes
+		sLancement est une chaîne = :oLecture.DossierDeLancement()
+		SI PAS EbMemeChemin(sLancement, :oLecture.DossierActif()) ALORS
+			ExceptionDéclenche(30, "owl ne travaille pas dans " + sLancement + " : le script serait lancé au mauvais endroit. Lancez « ebony doctor » pour voir pourquoi.")
+		FIN
+		sConf est une chaîne = EbJointChemin(sLancement, "ebony.conf")
+		SI PAS :oLecture.FichierExiste(sConf) ALORS
+			ExceptionDéclenche(31, "Ce dossier n'est pas un projet ebony : ebony.conf est introuvable dans " + sLancement + ". Placez-vous dans le dossier d'un projet, ou créez-en un avec « ebony new <nom> ».")
+		FIN
+		sIdentifiant est une chaîne = EbTexteDeLaConf(:oLecture.LitTexte(sConf), "projet", "identifiant")
+		SI sIdentifiant = "" ALORS
+			ExceptionDéclenche(62, "ebony.conf n'indique pas l'identifiant du projet (projet.identifiant) : sans lui, ebony ne sait pas quelle procédure déclare vos routes. Corrigez-le, ou recréez le projet avec « ebony new ».")
+		FIN
+		sScript est une chaîne = EbJointChemin(sLancement, EbNomScriptRoutes())
+		SI PAS :oLecture.FichierExiste(sScript) ALORS
+			:oEcriture.EcritTexte(sScript, EbContenuScriptRoutes(sIdentifiant))
+			:bScriptEcrit = Vrai
+		FIN
+		sOwl est une chaîne = :oProgrammes.Trouve("owl")
+		SI sOwl = "" ALORS
+			ExceptionDéclenche(63, "owl est introuvable : ebony ne peut pas lancer " + EbNomScriptRoutes() + ". Vérifiez l'installation d'OWL avec « ebony doctor ».")
+		FIN
+		tabArguments est un tableau de chaînes                                             = [sScript]
+		oResultat    est un cEbResultatProgramme <- :oProgrammes.Lance(sOwl, tabArguments)
+		SI PAS oResultat.Succes() OU PAS EbSortieComplete(oResultat.Sortie()) ALORS
+			ExceptionDéclenche(64, "Le script " + EbNomScriptRoutes() + " n'a pas rendu la liste des routes (code " + oResultat.Code() + "). " + Gauche(oResultat.SortieErreur() + oResultat.Sortie(), 600))
+		FIN
+		RENVOYER EbRoutesDansSortie(oResultat.Sortie())
+	FIN
+FIN

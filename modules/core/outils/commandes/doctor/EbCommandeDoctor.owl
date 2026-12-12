@@ -7,9 +7,10 @@ EbCommandeDoctor est une CollectionDeProcédures
 		oVerifAcces        est un cEbVerifLancementAccessible(oSysteme)
 		oVerifInstallation est un cEbVerifInstallationLisible(oSysteme)
 		oVerifEcriture     est un cEbVerifEcritureLancement(oSysteme)
-		oEnvironnement     est un cEbEnvironnementReel
-		// Version d'OWL avec laquelle ebony est vérifié (les comportements d'OWL dont ebony dépend sont constatés avec cette version).
-		oVerifVersion est un cEbVerifVersionOwl(oEnvironnement, "1.9.0")
+		oProgrammes        est un cEbProgrammesReels
+		oEnvironnement     est un cEbEnvironnementReel(oProgrammes)
+		// Version minimale d'OWL prise en charge ; une version plus récente est acceptée.
+		oVerifVersion est un cEbVerifVersionOwl(oEnvironnement, "1.11.0")
 		oVerifEtat    est un cEbVerifEtatProjet(oSysteme)
 		oDoctor       est un cEbDoctor
 		oDoctor.Ajoute(oVerifAcces)
@@ -17,7 +18,7 @@ EbCommandeDoctor est une CollectionDeProcédures
 		oDoctor.Ajoute(oVerifEcriture)
 		oDoctor.Ajoute(oVerifVersion)
 		oDoctor.Ajoute(oVerifEtat)
-		oRapport est un cEbRapportDoctor = oDoctor.Execute()
+		oRapport est un cEbRapportDoctor <- oDoctor.Execute()
 		SI bJson ALORS
 			Trace(oRapport.EnJson(EbVersionEbony(oSysteme), oEnvironnement.VersionOwl()))
 		SINON
@@ -25,7 +26,7 @@ EbCommandeDoctor est une CollectionDeProcédures
 			Trace("")
 			Trace(oRapport.Texte())
 		FIN
-		// Le rapport a déjà tout dit : pas de ligne « ebony : … » en plus, seulement le code 1.
+		// Le rapport a tout dit : pas de ligne d'erreur en plus, seulement le code 1.
 		SI oRapport.ABloquant() ALORS
 			EbSortieEnEchec(1)
 		FIN

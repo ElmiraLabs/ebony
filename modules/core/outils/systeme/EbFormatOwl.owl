@@ -1,13 +1,7 @@
-// Mise en forme du code OWL que ebony génère : fonctions pures, testées dans tests/unitaires/systeme/.
-// Le formateur d'OWL 1.7.0 (« owl fmt ») aligne en colonnes les lignes consécutives de même nature ; OWL ne sait pas lancer un programme et lire sa sortie, donc le générateur le refait lui-même.
-// Règles dérivées de « owl fmt » sur des cas construits (2026-11-03), pas supposées :
-//   - déclarations « x est un/une … [= valeur] » consécutives : les noms sont complétés jusqu'au plus long, puis « est un … » jusqu'au plus long (lignes sans valeur comprises), puis « = » ;
-//   - affectations et propriétés « x = valeur » consécutives, dont le nom est un mot ou des mots séparés par « .. » : les noms sont complétés jusqu'au plus long ;
-//   - une ligne vide, un commentaire, un appel, une ligne « :champ = … », « a.b = … », « a += … » ou l'intérieur d'une chaîne multi-lignes entre apostrophes inversées coupent le bloc ;
-//   - une ligne seule garde ses espaces simples.
+// Mise en forme du code OWL généré : alignement en colonnes comme « owl fmt », sans commentaires. Fonctions pures.
 EbFormatOwl est une CollectionDeProcédures
 
-	// Un texte entre guillemets doubles, pour le code OWL produit (le texte ne doit pas en contenir : voir EbVerifieNomSql et EbNomPourCode).
+	// Un texte entre guillemets doubles, pour le code OWL produit.
 	PROCEDURE EbGuillemets(sTexte est une chaîne) : chaîne
 		RENVOYER Caract(34) + sTexte + Caract(34)
 	FIN
@@ -31,7 +25,7 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER Vrai
 	FIN
 
-	// Vrai si le texte est un nom, ou des noms séparés par « .. » (MoiMême..Réponse..Corps). Un seul point (a.b) n'en est pas un.
+	// Vrai si le texte est un nom, ou des noms séparés par « .. ».
 	PROCEDURE EbEstNomAffecte(sTexte est une chaîne) : booléen
 		tabParties est un tableau de chaînes = ChaîneDécoupe(sTexte, "..")
 		SI tabParties..Occurrence = 0 ALORS
@@ -63,7 +57,7 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER Gauche(sTexte, nFin)
 	FIN
 
-	// Position (à partir de 1) de l'espace qui précède le premier « = » hors guillemets et hors chaîne entre apostrophes inversées ; 0 s'il n'y en a pas.
+	// Position de l'espace qui précède le premier « = » hors guillemets et hors chaîne multi-lignes ; 0 s'il n'y en a pas.
 	PROCEDURE EbPositionEgal(sTexte est une chaîne) : entier
 		bGuillemets  est un booléen = Faux
 		bApostrophes est un booléen = Faux
@@ -83,8 +77,7 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER 0
 	FIN
 
-	// Vrai si, à la fin de cette ligne, on est à l'intérieur d'une chaîne multi-lignes entre apostrophes inversées (bDebut : c'était déjà le cas au début de la ligne).
-	// Une apostrophe inversée dans un commentaire « // … » ou dans une chaîne entre guillemets ne compte pas (mesuré : le formateur ne s'y trompe pas).
+	// Vrai si la ligne se termine à l'intérieur d'une chaîne multi-lignes.
 	PROCEDURE EbDansChaineApres(sLigne est une chaîne, bDebut est un booléen) : booléen
 		bApostrophes est un booléen = bDebut
 		bGuillemets  est un booléen = Faux
@@ -118,7 +111,7 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER bApostrophes
 	FIN
 
-	// Analyse une ligne. dansChaine : la ligne commence à l'intérieur d'une chaîne multi-lignes (elle n'est alors jamais alignée).
+	// Analyse une ligne ; bDansChaine : la ligne commence dans une chaîne multi-lignes.
 	PROCEDURE EbAnalyseLigneOwl(sLigne est une chaîne, bDansChaine est un booléen) : cEbLigneOwl
 		oNeutre      est un cEbLigneOwl(sLigne, 0, "", "", "", "", Faux)
 		sIndent      est une chaîne                                      = ""
@@ -148,7 +141,7 @@ EbFormatOwl est une CollectionDeProcédures
 		sNom   = Gauche(sCorps, nEspace - 1)
 		sReste = EbSansEspacesDebut(Milieu(sCorps, nEspace + 1, Taille(sCorps) - nEspace))
 		SI EbEstNomOwl(sNom) ET (Gauche(sReste, 7) = "est un " OU Gauche(sReste, 8) = "est une ") ALORS
-			// L'en-tête d'une structure ouvre un bloc : il n'est pas une déclaration et ne compte pas dans la largeur (constaté avec owl fmt 1.7.0).
+			// L'en-tête d'une structure ouvre un bloc : il ne compte pas dans la largeur.
 			SI EbSansEspacesFin(sReste) = "est une Structure" ALORS
 				RENVOYER oNeutre
 			FIN
@@ -176,7 +169,7 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER sEspaces
 	FIN
 
-	// Réécrit les lignes d'un bloc (de nDebut à nFin dans tabAnalysees) avec les colonnes du formateur d'OWL, et les ajoute à tabSortie.
+	// Réécrit un bloc de lignes avec les colonnes du formateur et l'ajoute à tabSortie.
 	PROCEDURE EbAjouteBloc(tabAnalysees est un tableau de cEbLigneOwl, nDebut est un entier, nFin est un entier, tabSortie est un tableau de chaînes)
 		nLargeurNom         est un entier  = 0
 		nLargeurDeclaration est un entier  = 0
@@ -202,7 +195,7 @@ EbFormatOwl est une CollectionDeProcédures
 		FIN
 	FIN
 
-	// Applique au code OWL le même alignement que « owl fmt » (1.7.0) : voir les règles en tête de fichier. Sans effet sur un texte déjà aligné.
+	// Applique au code OWL l'alignement de « owl fmt » ; sans effet sur un texte déjà aligné.
 	PROCEDURE EbAligneDeclarations(sTexte est une chaîne) : chaîne
 		tabLignes    est un tableau de chaînes     = ChaîneDécoupe(sTexte, Caract(10))
 		tabAnalysees est un tableau de cEbLigneOwl
@@ -244,10 +237,52 @@ EbFormatOwl est une CollectionDeProcédures
 		RENVOYER TableauVersChaîne(tabSortie, Caract(10))
 	FIN
 
-	// Le contenu d'un fichier à écrire : aligné si le chemin désigne un fichier « .owl », tel quel sinon (README, JSON, .env…).
+	// Le texte OWL sans ses lignes de commentaire ; les chaînes multi-lignes ne sont pas touchées.
+	PROCEDURE EbSansCommentaires(sTexte est une chaîne) : chaîne
+		tabLignes   est un tableau de chaînes = ChaîneDécoupe(sTexte, Caract(10))
+		tabSortie   est un tableau de chaînes
+		bDansChaine est un booléen            = Faux
+		bRetire     est un booléen            = Faux
+		bVideEnTrop est un booléen            = Faux
+		sLigne      est une chaîne            = ""
+		sNette      est une chaîne            = ""
+		POUR i = 1 À tabLignes..Occurrence
+			sLigne = tabLignes[i]
+			sNette = SansEspace(Remplace(sLigne, Caract(9), " "))
+			SI PAS bDansChaine ET Gauche(sNette, 2) = "//" ALORS
+				bRetire = Vrai
+			SINON
+				bVideEnTrop = Faux
+				SI sNette = "" ET PAS bDansChaine ET bRetire ALORS
+					SI tabSortie..Occurrence = 0 ALORS
+						bVideEnTrop = Vrai
+					SINON
+						SI SansEspace(tabSortie[tabSortie..Occurrence]) = "" ALORS
+							bVideEnTrop = Vrai
+						FIN
+					FIN
+				FIN
+				SI PAS bVideEnTrop ALORS
+					TableauAjoute(tabSortie, sLigne)
+					SI sNette <> "" ALORS
+						bRetire = Faux
+					FIN
+				FIN
+			FIN
+			bDansChaine = EbDansChaineApres(sLigne, bDansChaine)
+		FIN
+		RENVOYER TableauVersChaîne(tabSortie, Caract(10))
+	FIN
+
+	// Le texte d'un fichier OWL généré, tel qu'il s'écrit dans un projet : sans commentaire, puis aligné comme « owl fmt ».
+	PROCEDURE EbTexteOwlGenere(sTexte est une chaîne) : chaîne
+		RENVOYER EbAligneDeclarations(EbSansCommentaires(sTexte))
+	FIN
+
+	// Le contenu à écrire : sans commentaire et aligné pour un fichier « .owl », tel quel sinon.
 	PROCEDURE EbAligneSiOwl(sChemin est une chaîne, sContenu est une chaîne) : chaîne
 		SI Minuscule(Droite(sChemin, 4)) = ".owl" ALORS
-			RENVOYER EbAligneDeclarations(sContenu)
+			RENVOYER EbTexteOwlGenere(sContenu)
 		FIN
 		RENVOYER sContenu
 	FIN

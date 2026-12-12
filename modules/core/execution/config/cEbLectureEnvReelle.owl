@@ -1,4 +1,4 @@
-// Adaptateur réel du port iEbLectureEnv : le disque. Les chemins sont relatifs au dossier de travail du service (OWL ne donne pas le dossier du script).
+// Adaptateur réel du port iEbLectureEnv : le disque, chemins relatifs au dossier de travail du service.
 cEbLectureEnvReelle est une Classe implemente iEbLectureEnv
 
 	PROCEDURE PUBLIQUE Existe(chemin est une chaîne) : booléen

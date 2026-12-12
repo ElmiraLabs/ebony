@@ -1,0 +1,30 @@
+// Ce que « ebony make controller » affiche. Fonctions pures : se testent sans rien écrire.
+EbSortieMakeControleur est une CollectionDeProcédures
+
+	// Le texte : ce qui a été écrit (ou serait écrit), puis la ligne à ajouter à start/Routes.owl.
+	PROCEDURE EbTexteMakeControleur(oGenere est un cEbControleurGenere) : chaîne
+		sTexte est une chaîne = ""
+		SI oGenere.Simulation() ALORS
+			sTexte += "Rien n'a été écrit (--dry-run). Serait écrit : " + oGenere.Chemin() + Caract(10)
+		SINON
+			sTexte += "Écrit : " + oGenere.Chemin() + Caract(10)
+		FIN
+		sTexte += "Pour le brancher, dans la procédure qui déclare vos routes (start/Routes.owl) :" + Caract(10)
+		sTexte += "  oControleur est un " + oGenere.Classe() + Caract(10)
+		sTexte += "  cEbRouteur.Ressource(" + Caract(34) + oGenere.Segment() + Caract(34) + ", oControleur)"
+		RENVOYER sTexte
+	FIN
+
+	// Le JSON, sur une seule ligne : { "ok", "dryRun", "fichier", "classe", "segment" }.
+	PROCEDURE EbJsonMakeControleur(oGenere est un cEbControleurGenere) : chaîne
+		sSimulation est une chaîne = "false"
+		SI oGenere.Simulation() ALORS
+			sSimulation = "true"
+		FIN
+		sJson est une chaîne = "{" + EbJsonChaine("ok") + ":true," + EbJsonChaine("dryRun") + ":" + sSimulation
+		sJson += "," + EbJsonChaine("fichier") + ":" + EbJsonChaine(oGenere.Chemin())
+		sJson += "," + EbJsonChaine("classe") + ":" + EbJsonChaine(oGenere.Classe())
+		sJson += "," + EbJsonChaine("segment") + ":" + EbJsonChaine(oGenere.Segment()) + "}"
+		RENVOYER sJson
+	FIN
+FIN

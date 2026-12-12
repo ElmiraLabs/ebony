@@ -1,5 +1,4 @@
-// Lecture des fichiers d'un projet OWL qui existe déjà, pour « ebony init » : fonctions pures (aucun accès au disque), testées dans tests/unitaires/commandes/init/.
-// ebony ne modifie jamais ces fichiers : il les lit pour s'accorder avec eux et dire à l'utilisateur ce qu'il doit ajouter lui-même.
+// Lecture des fichiers d'un projet OWL existant, pour « ebony init ». Fonctions pures ; ebony ne les modifie jamais.
 EbLectureProjetExistant est une CollectionDeProcédures
 
 	// Les lignes d'un texte, sans retour chariot ni espaces de bord (fins de ligne LF ou CRLF).
@@ -12,7 +11,7 @@ EbLectureProjetExistant est une CollectionDeProcédures
 		RENVOYER tabLignes
 	FIN
 
-	// L'identifiant du bloc « <identifiant> est un Projet » de projet.owl (la première ligne qui a cette forme, hors commentaire), ou « » si aucune.
+	// L'identifiant du bloc « <identifiant> est un Projet » de projet.owl, ou « » s'il n'y en a pas.
 	PROCEDURE EbIdentifiantDansProjetOwl(sTexte est une chaîne) : chaîne
 		tabLignes est un tableau de chaînes = EbLignesNettoyees(sTexte)
 		POUR TOUT sLigne DE tabLignes
@@ -29,7 +28,7 @@ EbLectureProjetExistant est une CollectionDeProcédures
 		RENVOYER ""
 	FIN
 
-	// Vrai si une ligne du .gitignore désigne cette entrée : « ebony/ », « /ebony/ », « ebony » et « /ebony » désignent toutes le dossier ebony.
+	// Vrai si une ligne du .gitignore désigne le dossier ebony.
 	PROCEDURE EbGitignoreContient(sTexte est une chaîne, sEntree est une chaîne) : booléen
 		sCherchee est une chaîne            = EbEntreeGitignoreNormale(sEntree)
 		tabLignes est un tableau de chaînes = EbLignesNettoyees(sTexte)
@@ -55,7 +54,7 @@ EbLectureProjetExistant est une CollectionDeProcédures
 		RENVOYER sNormale
 	FIN
 
-	// Les entrées que ebony attend dans le .gitignore (voir EbContenuGitignore) et qui n'y sont pas, séparées par des virgules ; « » si elles y sont toutes.
+	// Les entrées attendues dans le .gitignore et absentes, séparées par des virgules ; « » si elles y sont toutes.
 	PROCEDURE EbEntreesGitignoreManquantes(sTexte est une chaîne) : chaîne
 		sManquantes  est une chaîne            = ""
 		tabAttendues est un tableau de chaînes = ChaîneDécoupe("ebony/|storage/|.env|.env.secrets", "|")

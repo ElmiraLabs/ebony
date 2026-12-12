@@ -1,0 +1,40 @@
+// Tests de cEbEnvironnementReel (version d'OWL) avec un faux port iEbProgrammes, sans rien lancer.
+
+// owl est trouvé et répond « OWL 1.11.0 » : la version est lue dans la sortie, owl est lancé une fois avec le seul argument --version.
+PROCEDURE scenario_environnement_version_lue_dans_la_sortie_d_owl()
+	oProgrammes est un cEbProgrammesFictifs
+	oProgrammes.AjouteProgramme("owl", "C:/outils/owl.exe")
+	oProgrammes.DefinitResultat(0, "OWL 1.11.0" + Caract(13) + Caract(10), "")
+	oEnvironnement est un cEbEnvironnementReel(oProgrammes)
+	dbgVérifieEgalité(oEnvironnement.VersionOwl(), "1.11.0", "la version est lue dans la sortie")
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 1, "owl est lancé une fois")
+	dbgVérifieEgalité(oProgrammes.DernierProgramme(), "C:/outils/owl.exe", "avec le chemin trouvé")
+	dbgVérifieEgalité(oProgrammes.DerniersArguments()[1], "--version", "avec l'argument --version")
+FIN
+
+// owl est introuvable : la version est inconnue (vide) et rien n'est lancé.
+PROCEDURE scenario_environnement_owl_introuvable()
+	oProgrammes    est un cEbProgrammesFictifs
+	oEnvironnement est un cEbEnvironnementReel(oProgrammes)
+	dbgVérifieEgalité(oEnvironnement.VersionOwl(), "", "version inconnue")
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// owl est trouvé mais ne démarre pas (dossier accentué : code -1) : la version est inconnue, sans lever.
+PROCEDURE scenario_environnement_owl_ne_demarre_pas()
+	oProgrammes est un cEbProgrammesFictifs
+	oProgrammes.AjouteProgramme("owl", "C:/Users/Hélène/owl.exe")
+	oProgrammes.DefinitResultat(-1, "", "")
+	oEnvironnement est un cEbEnvironnementReel(oProgrammes)
+	dbgVérifieEgalité(oEnvironnement.VersionOwl(), "", "version inconnue")
+	dbgVérifieEgalité(oProgrammes.NbLancements(), 1, "le lancement a été tenté")
+FIN
+
+// owl répond autre chose qu'un numéro de version : la version est inconnue (vide), pas un texte au hasard.
+PROCEDURE scenario_environnement_reponse_illisible()
+	oProgrammes est un cEbProgrammesFictifs
+	oProgrammes.AjouteProgramme("owl", "C:/outils/owl.exe")
+	oProgrammes.DefinitResultat(0, "bonjour", "")
+	oEnvironnement est un cEbEnvironnementReel(oProgrammes)
+	dbgVérifieEgalité(oEnvironnement.VersionOwl(), "", "version inconnue")
+FIN

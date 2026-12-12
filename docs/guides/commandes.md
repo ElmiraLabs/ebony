@@ -6,71 +6,66 @@
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `ebony new <nom>` | crée un projet dans un nouveau dossier, qui compile et démarre sous `owl serve`. Options : `--kit api\|slim` (voir [les kits](modules.md#les-kits)), `--base sqlite\|postgresql\|hfsql`, `--auth`, `--json`. |
+| `ebony new <nom>` | crée un projet dans un nouveau dossier, qui compile et démarre sous `owl serve`. Le nom est libre (`ebony new "Café de la Gare"` crée le dossier `cafe-de-la-gare`). Option : `--json`. |
 | `ebony init` | ajoute Ebony à un projet OWL existant, sans rien écraser. Mêmes options que `new`, sans nom. Voir [adopter un projet](adopter-un-projet.md). |
-| `ebony add <module>` | ajoute un module (`burin`, `poincon`, `auth`, `figurant`) au projet du dossier courant. Voir [ajouter un module](ajouter-un-module.md). |
-| `ebony make resource <Nom> --champs …` | écrit l'entité, les repositories, le service, les tests, le contrôleur et `ressource.json` d'une table. |
-| `ebony make migration <Nom>` | écrit la migration qui crée une table. |
-| `ebony make seeder <Nom>` | écrit le seeder d'une ressource déjà générée. |
-| `ebony migrate` | applique les migrations en attente. Voir [migrate](migrate.md). |
-| `ebony token create \| list \| revoke` | gère les jetons d'accès. Voir [token](token.md). |
-| `ebony openapi` | écrit le document OpenAPI de l'API. Voir plus bas. |
+| `ebony add <module>` | ajoute un module au projet du dossier courant. Aucun module n'est publié pour l'instant : la commande existe pour la suite. Option : `--json`. |
 | `ebony env` | examine la configuration du projet sans le démarrer, sans jamais montrer la valeur d'un secret. |
-| `ebony request GET /chemin` | envoie une requête HTTP à un service en cours d'exécution. Options : `--header Nom:valeur`, `--body texte`, `--port N` ou `--url adresse`. |
+| `ebony request GET /chemin` | envoie une requête HTTP à un service en cours d'exécution. Options : `--header Nom:valeur` (répétable), `--body texte`, `--port N` ou `--url adresse`. |
 | `ebony doctor` | vérifie l'environnement : dossier, installation, écriture, version d'OWL, état du projet. |
 | `ebony restore` | restaure le dossier `ebony/` dans un projet cloné avec git. |
-| `ebony upgrade` | aligne `ebony/` et `ebony.conf` sur l'Ebony installé, et signale les variables de configuration manquantes. |
+| `ebony upgrade` | aligne `ebony/` et `ebony.conf` sur l'Ebony installé, et signale, s'il y en a un, les variables de configuration manquantes. |
 | `ebony install`, `ebony uninstall` | installent ou retirent Ebony pour l'utilisateur (Windows). Voir [l'installation](installation.md). |
+| `ebony aide` | affiche la liste des commandes (`ebony` seul fait de même). |
 | `ebony --version` | affiche la version d'Ebony. |
 
-Toutes les commandes d'écriture (`new`, `init`, `add`, `make`) acceptent `--dry-run` : elles disent ce qui serait écrit, sans toucher au disque. Aucune ne remplace un fichier qui existe.
+Aucune commande de création (`new`, `init`, `add`) ne remplace un fichier qui existe.
 
-## `make`
+## `new`
 
-Le guide détaillé de `ebony make` (options, fichiers écrits, grammaire de `--champs`) est en cours de réécriture.
-
-## `migrate`
-
-```text
-ebony migrate [--dry-run]                        applique les migrations en attente
-ebony migrate status                             liste les migrations et leur état
-ebony migrate rollback [--pas N] [--dry-run]     défait la dernière migration (ou les N dernières)
+```powershell
+ebony new boutique
+cd boutique
 ```
 
-Une migration est appliquée dans une transaction : si une instruction est refusée, elle est annulée et la commande s'arrête. Le détail est dans [migrate](migrate.md).
+Le projet créé a une porte d'entrée REST, un fichier de routes avec une route d'exemple, un test et une copie de la bibliothèque d'exécution. Sa disposition est décrite dans [la structure d'un projet](structure.md) ; le chemin complet jusqu'à une réponse est dans [les premiers pas](premiers-pas.md).
 
-## `openapi`
+## `doctor`
 
-```text
-ebony openapi --sortie openapi.json [--remplace]
-ebony openapi                          le document sur la sortie standard
+```powershell
+ebony doctor
 ```
 
-À lancer dans le dossier d'un projet qui a le module `burin` et au moins une ressource. Le document décrit `GET /api/health` et, pour chaque ressource, les six routes générées : paramètres de la liste, corps de chaque opération, codes de réponse et format d'erreur. Les schémas viennent de `ressource.json` : types, clés, valeurs par défaut et règles de validation.
+Cinq contrôles, dans cet ordre : accès au dossier, installation d'Ebony, écriture dans le dossier courant, version d'OWL, état du projet (version de `ebony/` comparée au minimum noté dans `ebony.conf`). Chacun est `OK`, avertissement ou erreur, avec la correction à faire. Le bilan finit par le nombre d'erreurs et d'avertissements.
 
-- **Sécurité.** Si le projet protège ses routes par jeton (le module `auth`), le document décrit un schéma `bearerAuth` exigé partout sauf sur `/api/health`.
-- **Ce qui n'est pas décrit** : les routes que vous écrivez à la main.
-- **Titre, version, serveur et licence** : le titre est le nom du projet, la version `1.0.0`, le serveur `http://127.0.0.1:8080` et la licence `MIT`. Modifiez-les dans le fichier si besoin.
-- **Enregistrer le document** : utilisez `--sortie`, qui écrit le fichier en UTF-8 sans BOM. Sous Windows PowerShell 5.1, `ebony openapi > openapi.json` écrit en UTF-16, que les outils OpenAPI refusent : c'est la raison de `--sortie`.
+## `env`
 
-## `token`
-
-```text
-ebony token create <nom> [--expire AAAA-MM-JJ]   crée un jeton et l'affiche une seule fois
-ebony token list                                 liste les jetons (jamais leur secret)
-ebony token revoke <identifiant>                 révoque un jeton
+```powershell
+ebony env
 ```
 
-Un jeton avec `--expire` vaut jusqu'à la fin du jour indiqué, en UTC. Voir [token](token.md) et [les modules](modules.md).
+Lit `config/env.json`, `.env` et `.env.secrets` (s'ils existent : un projet neuf n'a pas de schéma, et `ebony env` répond alors qu'aucune variable n'est contrôlée) et affiche la configuration du projet, sans le démarrer. La valeur d'un secret n'est jamais affichée. Voir [la configuration](configuration.md).
+
+## `request`
+
+```powershell
+ebony request GET /
+ebony request GET /bonjour/Ada --port 8089
+```
+
+Envoie la requête à `http://127.0.0.1:8080` (l'adresse d'`owl serve` par défaut) et affiche le statut, la durée, les en-têtes et le corps. `--url http://hote:port` vise un autre service. Avec le lanceur `.cmd` de Windows, un argument qui contient `&`, `%` ou `^` doit être entre guillemets (`ebony request GET "/a?x=1&y=2"`) ; depuis Windows PowerShell 5.1, il faut en plus des guillemets simples autour des guillemets doubles.
+
+## `restore` et `upgrade`
+
+Le dossier `ebony/` d'un projet n'est pas versionné : après un `git clone`, `ebony restore` le recrée d'après la version minimale notée dans `ebony.conf`. `ebony upgrade` sert quand Ebony a changé : il remet `ebony/` et `ebony.conf` à la version installée. Voir [`ebony.conf`](ebony-conf.md).
 
 ## Utiliser Ebony depuis un outil
 
-Avec `--json`, les commandes `make`, `migrate`, `token`, `env`, `new` et `request` rendent **une seule ligne JSON** sur la sortie standard. En cas d'échec : `{"ok":false,"error":"…"}`.
+Avec `--json`, les commandes `new`, `init`, `add`, `env`, `doctor` et `request` rendent **une seule ligne JSON** sur la sortie standard. En cas d'échec : `{"ok":false,"error":"…"}`.
 
 `ebony doctor --json` rend un objet de ce type (exemple) :
 
 ```json
-{"ok":true,"ebony":"0.1.5","owl":"1.9.0","checks":[{"id":"acces-dossier","status":"ok","label":"…","message":"…","correction":""}],"errors":0,"warnings":0}
+{"ok":true,"ebony":"0.1.5","owl":"1.11.0","checks":[{"id":"acces-dossier","status":"ok","label":"…","message":"…","correction":""}],"errors":0,"warnings":0}
 ```
 
 `status` vaut `ok`, `warning` ou `error`. `ok` est faux dès qu'il y a une erreur ; un avertissement ne le change pas. Les identifiants des contrôles sont, dans l'ordre : `acces-dossier`, `installation`, `ecriture`, `version-owl`, `etat-projet`.
@@ -86,4 +81,4 @@ Avec `--json`, les commandes `make`, `migrate`, `token`, `env`, `new` et `reques
 
 Un échec affiche une seule ligne `ebony : <cause>`, jamais une pile d'appels.
 
-Chaque lancement d'`ebony` prend quelques secondes. Un outil qui l'appelle doit le faire en arrière-plan et garder le résultat.
+Chaque lancement d'`ebony` prend quelques secondes (OWL analyse tout le code à chaque lancement). Un outil qui l'appelle doit le faire en arrière-plan et garder le résultat.

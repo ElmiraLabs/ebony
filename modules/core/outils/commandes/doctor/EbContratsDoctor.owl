@@ -1,5 +1,4 @@
 // Contrat et vocabulaire de « ebony doctor ».
-// Une interface et une énumération doivent être déclarées dans une Collection pour être reconnues (jamais seules dans leur fichier).
 EbContratsDoctor est une CollectionDeProcédures
 
 	// Issue d'une vérification.
@@ -10,7 +9,7 @@ EbContratsDoctor est une CollectionDeProcédures
 	FIN
 
 	iEbVerification est une Interface
-		// Identifiant stable (minuscules, chiffres et tirets) : « ebony doctor --json » le publie, un outil peut réagir à une vérification précise.
+		// Identifiant stable (minuscules, chiffres, tirets), publié par « doctor --json ».
 		PROCEDURE PUBLIQUE Id() : chaîne
 		PROCEDURE PUBLIQUE Execute() : cEbResultatVerification
 	FIN

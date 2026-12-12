@@ -1,0 +1,118 @@
+// Tests de cEbRoute : la correspondance d'une route avec une adresse (paramètres, facultatifs, contraintes, glouton, domaine, score), la configuration chaînée et l'appel du gestionnaire.
+
+PROCEDURE EbTestRouteSegments(sChemin est une chaîne) : tableau de chaînes
+	tVide est un tableau de chaînes
+	SI sChemin = "" ALORS
+		RENVOYER tVide
+	FIN
+	RENVOYER ChaîneVersTableau(sChemin, "/")
+FIN
+
+PROCEDURE EbTestRouteContexte() : cEbContexte
+	tVide est un tableau associatif
+	tSeg  est un tableau de chaînes
+	oCtx  est un cEbContexte("GET", tSeg, "", "", tVide)
+	RENVOYER oCtx
+FIN
+
+PROCEDURE avantChaqueTest()
+	cEbTestTraceHttp.Remet()
+FIN
+
+// Un modèle littéral ne correspond qu'à la même adresse ; son score est le nombre de segments littéraux.
+PROCEDURE scenario_modele_litteral()
+	oRoute est un cEbRoute("GET", "clients/nouveau")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/nouveau"), ""), 2, "même adresse : score 2")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/autre"), ""),-1, "autre segment")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients"), ""),-1, "trop court")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/nouveau/x"), ""),-1, "trop long")
+FIN
+
+// Un paramètre « :id » prend la valeur du segment ; il ne compte pas dans le score (un littéral l'emporte donc sur un paramètre).
+PROCEDURE scenario_parametre()
+	oRoute est un cEbRoute("GET", "clients/:id")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/12"), ""), 1, "score 1")
+	dbgVérifieEgalité(oRoute.Params()["id"], "12", "valeur du paramètre")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("produits/12"), ""),-1, "autre littéral")
+FIN
+
+// Un paramètre facultatif « :nom? » peut manquer.
+PROCEDURE scenario_parametre_facultatif()
+	oRoute est un cEbRoute("GET", "hello/:nom?")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("hello"), "") >= 0, Vrai, "sans le paramètre")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("hello/Ada"), "") >= 0, Vrai, "avec le paramètre")
+	dbgVérifieEgalité(oRoute.Params()["nom"], "Ada", "valeur donnée")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("hello/Ada/x"), ""),-1, "un segment de trop")
+FIN
+
+// Une contrainte (expression régulière) refuse un segment qui ne la satisfait pas : la route ne correspond pas.
+PROCEDURE scenario_contrainte()
+	oRoute est un cEbRoute("GET", "clients/:id")
+	oRoute.Contrainte("id", "^[0-9]+$")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/12"), "") >= 0, Vrai, "numérique accepté")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("clients/abc"), ""),-1, "non numérique refusé")
+FIN
+
+// Un segment glouton « *chemin » prend tout le reste de l'adresse, séparateurs compris, et rend aussi les segments fixes.
+PROCEDURE scenario_segment_glouton()
+	oRoute est un cEbRoute("GET", "static/*chemin")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("static/css/site.css"), ""), 1, "score = segments fixes")
+	dbgVérifieEgalité(oRoute.Params()["chemin"], "css/site.css", "le reste de l'adresse")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("static"), ""),-1, "le glouton veut au moins un segment")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("autre/css"), ""),-1, "segment fixe différent")
+FIN
+
+// Une route de domaine ne répond que pour cet hôte (début de l'en-tête Host, casse ignorée, port ignoré).
+PROCEDURE scenario_domaine()
+	oRoute est un cEbRoute("GET", "fiche")
+	oRoute.Domaine("admin.test")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("fiche"), "admin.test:8080") >= 0, Vrai, "bon hôte, avec port")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("fiche"), "ADMIN.TEST") >= 0, Vrai, "casse ignorée")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("fiche"), "www.test"),-1, "autre hôte")
+	dbgVérifieEgalité(oRoute.Correspond(EbTestRouteSegments("fiche"), ""),-1, "sans hôte")
+FIN
+
+// La configuration se chaîne : chaque méthode rend la route, et le nom se relit.
+PROCEDURE scenario_configuration_chainee()
+	oRoute est un cEbRoute("GET", "clients/:id")
+	dbgVérifieEgalité(oRoute.LeNom(), "", "sans nom au départ")
+	oRoute.Nomme("clients.show").Contrainte("id", "^[0-9]+$").Domaine("a.test")
+	dbgVérifieEgalité(oRoute.LeNom(), "clients.show", "nom posé")
+	dbgVérifieEgalité(oRoute.Methode(), "GET", "méthode")
+	dbgVérifieEgalité(oRoute.Modele(), "clients/:id", "modèle")
+FIN
+
+// Les middlewares s'accumulent dans l'ordre, chacun avec sa paire clé/valeur.
+PROCEDURE scenario_middlewares_de_la_route()
+	oRoute est un cEbRoute("GET", "x")
+	dbgVérifieEgalité(oRoute.NbMiddlewares(), 0, "aucun au départ")
+	oRoute.Utilise(EbTestGestionnairesHttp.EbTestMiddlewareA).UtiliseParam(EbTestGestionnairesHttp.EbTestMiddlewareParam, "limite", "3/60")
+	dbgVérifieEgalité(oRoute.NbMiddlewares(), 2, "deux middlewares")
+	dbgVérifieEgalité(oRoute.MiddlewareCle(1), "", "le premier n'a pas de paire")
+	dbgVérifieEgalité(oRoute.MiddlewareCle(2), "limite", "clé du second")
+	dbgVérifieEgalité(oRoute.MiddlewareValeur(2), "3/60", "valeur du second")
+FIN
+
+// Lance appelle la procédure du gestionnaire avec le contexte.
+PROCEDURE scenario_lance_une_procedure()
+	oRoute est un cEbRoute("GET", "x")
+	oRoute.PoseGestionnaire(EbTestGestionnairesHttp.EbTestRoute)
+	oCtx est un cEbContexte = EbTestRouteContexte()
+	oRoute.Lance(oCtx)
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "route;", "la procédure a été appelée")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "fin", "elle a répondu")
+FIN
+
+// Lance appelle l'action du contrôleur nommée par la route.
+PROCEDURE scenario_lance_une_action_de_controleur()
+	oControleur est un cEbTestControleurHttp
+	oRoute      est un cEbRoute("GET", "x/:id")
+	oRoute.PoseControleur(oControleur, "Montre")
+	oCtx est un cEbContexte        = EbTestRouteContexte()
+	tPar est un tableau associatif
+	tPar["id"] = "9"
+	oCtx.PoseParams(tPar)
+	oRoute.Lance(oCtx)
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "Montre;", "seule l'action demandée")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "montre:9", "l'action lit le paramètre")
+FIN

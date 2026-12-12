@@ -1,0 +1,39 @@
+// Un service d'essai pour les tests du conteneur : un nom, une marque, une dépendance facultative, et un compteur GLOBAL de constructions.
+cEbTestServiceConteneur est une Classe
+PRIVÉ
+	sNom        est une chaîne                            = ""
+	sMarque     est une chaîne                            = ""
+	oDependance est un cEbTestServiceConteneur <nullable>
+	GLOBAL
+	nConstruits est un entier = 0
+
+	PROCEDURE Constructeur(sLeNom est une chaîne, oLaDependance est un cEbTestServiceConteneur <nullable> = Null)
+		:sNom = sLeNom
+		:oDependance <- oLaDependance
+		cEbTestServiceConteneur.nConstruits += 1
+	FIN
+
+	PROCEDURE PUBLIQUE Nom() : chaîne
+		RENVOYER :sNom
+	FIN
+
+	PROCEDURE PUBLIQUE Marque() : chaîne
+		RENVOYER :sMarque
+	FIN
+
+	PROCEDURE PUBLIQUE PoseMarque(sLaMarque est une chaîne)
+		:sMarque = sLaMarque
+	FIN
+
+	PROCEDURE PUBLIQUE Dependance() : cEbTestServiceConteneur
+		RENVOYER :oDependance
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Construits() : entier
+		RENVOYER cEbTestServiceConteneur.nConstruits
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE RemetCompte()
+		cEbTestServiceConteneur.nConstruits = 0
+	FIN
+FIN

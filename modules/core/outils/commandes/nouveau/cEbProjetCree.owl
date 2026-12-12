@@ -12,7 +12,7 @@ PRIVÉ
 		:sDossier = Dossier
 		:sIdentifiant = Identifiant
 		:sChemin = Chemin
-		:oOptions = Options
+		:oOptions <- Options
 	FIN
 
 	// Le nom libre donné par l'utilisateur (« Café de la Gare »).

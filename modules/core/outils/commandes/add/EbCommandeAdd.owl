@@ -1,15 +1,14 @@
 EbCommandeAdd est une CollectionDeProcédures
 
-	// Racine de composition de « add » : ajoute un module d'ebony au projet du dossier courant (voir cEbAjoutModule). « ebony add <module> [--base <fournisseur>] [--json] ».
-	// Une erreur est une exception (codes 22, 28, 30 à 32, 36, 54 à 59), donc code de sortie 1 (70 sans le lanceur) ; une option incorrecte est un code 25 (sortie 2).
+	// Racine de composition de « ebony add <module> [--base <fournisseur>] [--json] ».
 	PROCEDURE EbExecuteAdd()
-		bJson      est un booléen                            = EbOptionPresente("--json")
-		tabArgs    est un tableau de chaînes                 = EbListeArgumentsApres("add")
+		bJson      est un booléen                                                                    = EbOptionPresente("--json")
+		tabArgs    est un tableau de chaînes                                                         = EbListeArgumentsApres("add")
 		oSysteme   est un cEbSystemeFichiersReel
 		oInstallee est un cEbBibliothequeInstallee(oSysteme)
-		oDemande   est un cEbDemandeAdd                      = EbAnalyseArgumentsAdd(tabArgs, oInstallee.Fournisseurs())
+		oDemande   est un cEbDemandeAdd <- EbAnalyseArgumentsAdd(tabArgs, oInstallee.Fournisseurs())
 		oAjout     est un cEbAjoutModule(oSysteme, oSysteme)
-		oAjoute    est un cEbModuleAjoute                    = oAjout.Execute(oDemande)
+		oAjoute    est un cEbModuleAjoute <- oAjout.Execute(oDemande)
 		SI bJson ALORS
 			Trace(EbJsonModuleAjoute(oAjoute))
 			RENVOYER

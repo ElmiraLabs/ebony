@@ -1,7 +1,27 @@
-// Adaptateur de l'environnement réel : ce que le lanceur transmet à ebony.
+// Adaptateur de l'environnement réel : ce que le lanceur transmet à ebony et, à défaut, ce qu'ebony lit lui-même.
 cEbEnvironnementReel est une Classe implemente iEbEnvironnement
-	// Le lanceur passe -owl=, lu dans la sortie de « owl --version ». Sans lui (tests, owl lancé à la main), la valeur est vide.
-	PROCEDURE VersionOwl() : chaîne
-		RENVOYER LigneCommande("owl", "")
+PRIVÉ
+	oProgrammes est un iEbProgrammes
+
+	PROCEDURE Constructeur(programmes est un iEbProgrammes)
+		:oProgrammes <- programmes
+	FIN
+
+	// Lue dans l'option -owl= du lanceur, sinon dans « owl --version ». Vide si inconnue.
+	PROCEDURE PUBLIQUE VersionOwl() : chaîne
+		sDuLanceur est une chaîne = LigneCommande("owl", "")
+		SI sDuLanceur <> "" ALORS
+			RENVOYER sDuLanceur
+		FIN
+		sChemin est une chaîne = :oProgrammes.Trouve("owl")
+		SI sChemin = "" ALORS
+			RENVOYER ""
+		FIN
+		tabArguments est un tableau de chaînes                                                = ["--version"]
+		oResultat    est un cEbResultatProgramme <- :oProgrammes.Lance(sChemin, tabArguments)
+		SI PAS oResultat.Succes() ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER EbVersionDansTexte(oResultat.Sortie())
 	FIN
 FIN

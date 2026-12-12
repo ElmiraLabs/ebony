@@ -1,4 +1,4 @@
-// Petits outils de mise en forme de listes pour les messages de « ebony init » : fonctions pures, testées dans tests/unitaires/commandes/init/.
+// Mise en forme de listes pour les messages de « ebony init ». Fonctions pures.
 EbListes est une CollectionDeProcédures
 
 	// « , » entre deux éléments d'une liste en cours de construction, rien devant le premier.

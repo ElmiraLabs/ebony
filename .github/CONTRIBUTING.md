@@ -26,7 +26,7 @@ Une contribution acceptée est publiée avec une prochaine version du projet.
 
 ## Travailler sur le code
 
-Il vous faut [OWL](https://github.com/followthewhiteowl/neowl) **1.9.0** dans le PATH. Depuis un clone du dépôt :
+Il vous faut [OWL](https://github.com/followthewhiteowl/neowl) **1.11.0** dans le PATH. Depuis un clone du dépôt :
 
 ```powershell
 owl --check projet.owl            # le projet compile-t-il ? (environ une minute)
@@ -41,7 +41,6 @@ Quelques règles de ce dépôt :
 - **Un seul projet OWL** : tous les `.owl` forment un projet (`projet.owl` à la racine), donc les noms de haut niveau sont uniques ; la bibliothèque d'exécution est préfixée `Eb`.
 - **Les modèles de fichiers générés sont des `.tpl`**, jamais des `.owl`.
 - **Les fichiers `.cmd` sont en CRLF** (`cmd.exe` l'exige) ; ne les éditez pas avec un outil qui convertit les fins de ligne.
-- Après un changement du générateur, relancez `.\scripts\construit-entrees.ps1` : le lanceur utilise des points d'entrée réduits générés par ce script.
 - Sous Linux, `pwsh scripts/verifier.ps1` tourne avec PowerShell 7 ; certaines étapes propres à Windows y sont ignorées et dites telles.
 
 La vérification complète (`.\scripts\verifier.ps1 -Complet`) est demandée avant une version publiée.

@@ -1,0 +1,64 @@
+// Tests de EbSansCommentaires et EbTexteOwlGenere : un fichier OWL généré ne porte aucun commentaire, sans toucher aux chaînes ni au reste du code.
+
+PROCEDURE EbTestLignesSansCom(tabLignes est un tableau de chaînes) : chaîne
+	sRes est une chaîne = ""
+	POUR TOUT sLigne DE tabLignes
+		sRes += sLigne + Caract(10)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Une ligne de commentaire disparaît, indentée ou non ; le code est intact.
+PROCEDURE scenario_les_lignes_de_commentaire_disparaissent()
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, "// en-tête du fichier")
+	TableauAjoute(tabLignes, "cX est une Classe")
+	TableauAjoute(tabLignes, Caract(9) + "// un commentaire indenté")
+	TableauAjoute(tabLignes, Caract(9) + "nA est un entier = 1")
+	TableauAjoute(tabLignes, "FIN")
+	dbgVérifieEgalité(EbSansCommentaires(EbTestLignesSansCom(tabLignes)), "cX est une Classe" + Caract(10) + Caract(9) + "nA est un entier = 1" + Caract(10) + "FIN" + Caract(10), "plus de commentaire, code intact")
+FIN
+
+// Un commentaire en fin de ligne de code et une URL dans une chaîne ne sont pas touchés (seules les lignes entières partent).
+PROCEDURE scenario_fin_de_ligne_et_chaine_intactes()
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, `sUrl est une chaîne = "http://exemple.fr/a"`)
+	TableauAjoute(tabLignes, "nA est un entier = 1")
+	sTexte est une chaîne = EbTestLignesSansCom(tabLignes)
+	dbgVérifieEgalité(EbSansCommentaires(sTexte), sTexte, "texte sans ligne de commentaire : identique")
+FIN
+
+// Une chaîne sur plusieurs lignes n'est jamais touchée, même si l'une de ses lignes commence par « // ».
+PROCEDURE scenario_chaine_sur_plusieurs_lignes_intacte()
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, "sTexte est une chaîne = `")
+	TableauAjoute(tabLignes, "// dans la chaîne")
+	TableauAjoute(tabLignes, "fin`")
+	TableauAjoute(tabLignes, "// un vrai commentaire")
+	TableauAjoute(tabLignes, "nA est un entier = 1")
+	tabAttendues est un tableau de chaînes
+	TableauAjoute(tabAttendues, "sTexte est une chaîne = `")
+	TableauAjoute(tabAttendues, "// dans la chaîne")
+	TableauAjoute(tabAttendues, "fin`")
+	TableauAjoute(tabAttendues, "nA est un entier = 1")
+	dbgVérifieEgalité(EbSansCommentaires(EbTestLignesSansCom(tabLignes)), EbTestLignesSansCom(tabAttendues), "la ligne dans la chaîne reste, le vrai commentaire part")
+FIN
+
+// Sans commentaire le texte est rendu à l'identique ; le filtre est idempotent.
+PROCEDURE scenario_sans_commentaire_identique_et_idempotent()
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, "cX est une Classe")
+	TableauAjoute(tabLignes, "")
+	TableauAjoute(tabLignes, "FIN")
+	sTexte est une chaîne = EbTestLignesSansCom(tabLignes)
+	dbgVérifieEgalité(EbSansCommentaires(sTexte), sTexte, "identique")
+	dbgVérifieEgalité(EbSansCommentaires(EbSansCommentaires("// c" + Caract(10) + sTexte)), sTexte, "deux passes = une passe")
+FIN
+
+// EbTexteOwlGenere et EbAligneSiOwl : un .owl perd ses commentaires, un autre fichier est rendu tel quel.
+PROCEDURE scenario_texte_genere_et_aligne_si_owl()
+	sTexte est une chaîne = "// c" + Caract(10) + "cX est une Classe" + Caract(10) + "FIN" + Caract(10)
+	dbgVérifieEgalité(Position(EbTexteOwlGenere(sTexte), "//"), 0, "texte généré sans commentaire")
+	dbgVérifieEgalité(Position(EbAligneSiOwl("a/b.owl", sTexte), "//"), 0, "un .owl n'a plus de commentaire")
+	dbgVérifieEgalité(EbAligneSiOwl("a/b.json", sTexte), sTexte, "un autre fichier est intact")
+FIN

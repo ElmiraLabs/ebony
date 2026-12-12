@@ -1,4 +1,4 @@
-// Fin d'une commande en echec : code de sortie (cEbCodeSortie, rendu par Fermeture() de projet.owl) et message court, sans pile d'appels.
+// Fin d'une commande en échec : code de sortie et message court, sans pile d'appels.
 EbSortieCommande est une CollectionDeProcédures
 
 	// Termine la commande en échec SANS pile d'appels : pose le code de sortie que Fermeture() de projet.owl rendra.
@@ -6,7 +6,7 @@ EbSortieCommande est une CollectionDeProcédures
 		cEbCodeSortie.Pose(nCode)
 	FIN
 
-	// Une exception levée par une commande : ligne courte (ou objet JSON avec --json), puis le code 2 pour un usage incorrect (codes 9 et 25), 1 sinon.
+	// Signale l'exception d'une commande : une ligne (ou un objet JSON avec --json), puis le code de sortie.
 	PROCEDURE EbSignaleEchec(sCode est une chaîne, sMessage est une chaîne, bJson est un booléen)
 		SI bJson ALORS
 			Trace("{" + EbJsonChaine("ok") + ":false," + EbJsonChaine("error") + ":" + EbJsonChaine(sMessage) + "}")

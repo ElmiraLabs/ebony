@@ -1,0 +1,18 @@
+// Les noms propres à « ebony make middleware ». Fonctions pures ; ils portent l'identifiant du projet pour ne masquer aucune globale.
+EbNomMiddleware est une CollectionDeProcédures
+
+	// La Collection du fichier : l'identifiant du projet, « Middleware » et le nom (AppBoutiqueMiddlewareJournal).
+	PROCEDURE EbCollectionMiddleware(sIdentifiant est une chaîne, sPascal est une chaîne) : chaîne
+		RENVOYER sIdentifiant + "Middleware" + sPascal
+	FIN
+
+	// La procédure du middleware : l'identifiant, « Passe » et le nom (AppBoutiquePasseJournal) ; c'est elle que l'on donne à Utilise.
+	PROCEDURE EbProcedureMiddleware(sIdentifiant est une chaîne, sPascal est une chaîne) : chaîne
+		RENVOYER sIdentifiant + "Passe" + sPascal
+	FIN
+
+	// Le fichier du middleware, relatif au projet : app/http/Middleware<Nom>.owl.
+	PROCEDURE EbCheminMiddleware(sPascal est une chaîne) : chaîne
+		RENVOYER "app/http/Middleware" + sPascal + ".owl"
+	FIN
+FIN

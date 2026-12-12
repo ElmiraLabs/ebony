@@ -1,6 +1,5 @@
-// Une variable déclarée dans le schéma de configuration (config/env.json). Objet valeur immuable, rempli par le constructeur.
-// Nature : texte, entier, booleen, port, chemin ou liste (alors Valeurs() donne les valeurs permises). Le mot « type » est réservé en OWL, d'où « nature ».
-// ADefaut() distingue « pas de valeur par défaut » de « la valeur par défaut est vide ».
+// Variable déclarée dans le schéma de configuration (config/env.json). Objet valeur immuable.
+// ADefaut() distingue « pas de valeur par défaut » de « valeur par défaut vide ».
 cEbVariableEnv est une Classe
 PRIVÉ
 	sCle         est une chaîne            = ""

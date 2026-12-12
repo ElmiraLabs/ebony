@@ -1,0 +1,176 @@
+// Tests de cEbContexte, le contexte de requête du noyau HTTP : la lecture de la requête, la réponse chaînée, le sac de données et la chaîne de middlewares (Suivant), sans serveur.
+
+PROCEDURE EbTestContexteNouveau(sMethode est une chaîne, sChemin est une chaîne, sCorps est une chaîne, tEnt est un tableau associatif) : cEbContexte
+	tSeg est un tableau de chaînes                                 = ChaîneVersTableau(sChemin, "/")
+	oCtx est un cEbContexte(sMethode, tSeg, sCorps, sChemin, tEnt)
+	RENVOYER oCtx
+FIN
+
+PROCEDURE EbTestContexteVide(sMethode est une chaîne, sChemin est une chaîne) : cEbContexte
+	tVide est un tableau associatif
+	RENVOYER EbTestContexteNouveau(sMethode, sChemin, "", tVide)
+FIN
+
+PROCEDURE avantChaqueTest()
+	cEbTestTraceHttp.Remet()
+FIN
+
+// La méthode, le corps brut et l'adresse découpée sont ceux de la requête.
+PROCEDURE scenario_la_requete_est_relue_telle_quelle()
+	tEnt est un tableau associatif
+	oCtx est un cEbContexte        = EbTestContexteNouveau("POST", "clients/12", `{"nom":"Ada"}`, tEnt)
+	dbgVérifieEgalité(oCtx.LaMethode(), "POST", "méthode")
+	dbgVérifieEgalité(oCtx.LitCorps(), `{"nom":"Ada"}`, "corps brut")
+	dbgVérifieEgalité(oCtx.Segments()..Occurrence, 2, "deux segments")
+FIN
+
+// Un en-tête se lit quelle que soit la casse du nom demandé ; absent, il vaut « ».
+PROCEDURE scenario_entetes_insensibles_a_la_casse()
+	tEnt est un tableau associatif
+	tEnt["content-type"] = "application/json"
+	oCtx est un cEbContexte = EbTestContexteNouveau("POST", "x", "", tEnt)
+	dbgVérifieEgalité(oCtx.LitEntete("Content-Type"), "application/json", "casse différente")
+	dbgVérifieEgalité(oCtx.LitEntete("content-type"), "application/json", "casse d'origine")
+	dbgVérifieEgalité(oCtx.LitEntete("X-Absent"), "", "en-tête absent")
+FIN
+
+// Les paramètres d'adresse posés par le routeur se lisent par leur nom ; un inconnu vaut « ».
+PROCEDURE scenario_parametres_d_adresse()
+	oCtx est un cEbContexte        = EbTestContexteVide("GET", "clients/7")
+	tPar est un tableau associatif
+	tPar["id"] = "7"
+	oCtx.PoseParams(tPar)
+	dbgVérifieEgalité(oCtx.LitParam("id"), "7", "paramètre posé")
+	dbgVérifieEgalité(oCtx.LitParam("autre"), "", "paramètre inconnu")
+FIN
+
+// La query est décodée : %20 et + deviennent des espaces ; un paramètre absent ou une adresse sans query rendent « ».
+PROCEDURE scenario_query_decodee()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "recherche?q=a%20b&tri=c+d&vide=")
+	dbgVérifieEgalité(oCtx.LitQuery("q"), "a b", "%20")
+	dbgVérifieEgalité(oCtx.LitQuery("tri"), "c d", "+")
+	dbgVérifieEgalité(oCtx.LitQuery("absent"), "", "paramètre absent")
+	oSans est un cEbContexte = EbTestContexteVide("GET", "recherche")
+	dbgVérifieEgalité(oSans.LitQuery("q"), "", "sans query")
+FIN
+
+// Un champ de formulaire urlencoded est décodé ; un cookie se lit par son nom, parmi plusieurs.
+PROCEDURE scenario_formulaire_et_cookie()
+	tEnt est un tableau associatif
+	tEnt["cookie"] = "a=1; sid=abc123 ; b=2"
+	oCtx est un cEbContexte = EbTestContexteNouveau("POST", "x", "nom=Ada+Lovelace&ville=Saint%20Louis", tEnt)
+	dbgVérifieEgalité(oCtx.LitFormulaire("nom"), "Ada Lovelace", "champ avec +")
+	dbgVérifieEgalité(oCtx.LitFormulaire("ville"), "Saint Louis", "champ avec %20")
+	dbgVérifieEgalité(oCtx.LitFormulaire("absent"), "", "champ absent")
+	dbgVérifieEgalité(oCtx.LitCookie("sid"), "abc123", "cookie parmi d'autres")
+	dbgVérifieEgalité(oCtx.LitCookie("inconnu"), "", "cookie absent")
+FIN
+
+// La réponse se chaîne : chaque méthode rend le contexte, et l'état écrit se relit.
+PROCEDURE scenario_reponse_chainee()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "x")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 200, "statut par défaut")
+	dbgVérifieEgalité(oCtx.TypeContenu(), "application/json", "type par défaut")
+	oCtx.Statut(201).EcritJson(`{"id":1}`).PoseEntete("X-Test", "oui")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 201, "statut posé")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), `{"id":1}`, "corps JSON")
+	dbgVérifieEgalité(oCtx.TypeContenu(), "application/json", "type JSON")
+	dbgVérifieEgalité(oCtx.EntetesReponse()["X-Test"], "oui", "en-tête de réponse")
+	oCtx.EcritTexte("bonjour")
+	dbgVérifieEgalité(oCtx.TypeContenu(), "text/plain", "type texte")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "bonjour", "corps texte")
+FIN
+
+// Une redirection est un 302 avec l'en-tête Location et un corps vide.
+PROCEDURE scenario_redirection()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "x")
+	oCtx.EcritTexte("avant").Redirige("/ailleurs")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 302, "statut 302")
+	dbgVérifieEgalité(oCtx.EntetesReponse()["Location"], "/ailleurs", "Location")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "", "corps vide")
+FIN
+
+// Du HTML déjà écrit part tel quel, avec le type text/html.
+PROCEDURE scenario_reponse_html()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "x")
+	oCtx.EcritHtml("<p>salut</p>")
+	dbgVérifieEgalité(oCtx.TypeContenu(), "text/html; charset=utf-8", "type html")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "<p>salut</p>", "corps html")
+FIN
+
+// PoseType remplace le type de la réponse sans toucher au corps.
+PROCEDURE scenario_pose_type()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "x")
+	oCtx.EcritTexte("h1 {}").PoseType("text/css; charset=utf-8")
+	dbgVérifieEgalité(oCtx.TypeContenu(), "text/css; charset=utf-8", "type posé")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "h1 {}", "corps conservé")
+FIN
+
+// Une page en HtmlNœud est restituée, son texte est échappé et un nœud html reçoit le doctype.
+PROCEDURE scenario_reponse_page()
+	oCtx  est un cEbContexte = EbTestContexteVide("GET", "x")
+	nPage est un HtmlNœud    = {Balise = html, Enfants = [{Balise = body, Enfants = [{Balise = h1, Enfants = ["a<b"]}]}]}
+	oCtx.EcritPage(nPage)
+	dbgVérifieEgalité(oCtx.TypeContenu(), "text/html; charset=utf-8", "type page")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "<!DOCTYPE html><html><body><h1>a&lt;b</h1></body></html>", "page rendue et échappée")
+FIN
+
+// Le sac de données garde ce qu'un middleware y range ; une clé absente vaut « ».
+PROCEDURE scenario_sac_de_donnees()
+	oCtx est un cEbContexte = EbTestContexteVide("GET", "x")
+	dbgVérifieEgalité(oCtx.Donnee("utilisateur"), "", "rien de posé")
+	oCtx.PoseDonnee("utilisateur", "ada")
+	dbgVérifieEgalité(oCtx.Donnee("utilisateur"), "ada", "donnée posée")
+	oCtx.PoseDonnee("utilisateur", "grace")
+	dbgVérifieEgalité(oCtx.Donnee("utilisateur"), "grace", "la dernière gagne")
+FIN
+
+// Deux middlewares s'emboîtent comme un oignon autour de la route : A, B, la route, puis le retour dans l'ordre inverse.
+PROCEDURE scenario_chaine_en_oignon()
+	oCtx   est un cEbContexte          = EbTestContexteVide("GET", "x")
+	oRoute est un cEbRoute("GET", "x")
+	oRoute.PoseGestionnaire(EbTestGestionnairesHttp.EbTestRoute)
+	oCtx.PoseFinale(oRoute)
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareA, "", "")
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareB, "", "")
+	oCtx.Suivant()
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "A>B>route;<B<A", "ordre de l'oignon")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), "fin", "la route a répondu")
+FIN
+
+// Sans middleware, Suivant appelle directement la route.
+PROCEDURE scenario_chaine_sans_middleware()
+	oCtx   est un cEbContexte          = EbTestContexteVide("GET", "x")
+	oRoute est un cEbRoute("GET", "x")
+	oRoute.PoseGestionnaire(EbTestGestionnairesHttp.EbTestRoute)
+	oCtx.PoseFinale(oRoute)
+	oCtx.Suivant()
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "route;", "la route seule")
+FIN
+
+// Un middleware qui répond sans appeler Suivant arrête la chaîne : ni les suivants ni la route ne s'exécutent.
+PROCEDURE scenario_un_middleware_court_circuite_la_chaine()
+	oCtx   est un cEbContexte          = EbTestContexteVide("GET", "x")
+	oRoute est un cEbRoute("GET", "x")
+	oRoute.PoseGestionnaire(EbTestGestionnairesHttp.EbTestRoute)
+	oCtx.PoseFinale(oRoute)
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareA, "", "")
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareRefuse, "", "")
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareB, "", "")
+	oCtx.Suivant()
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "A>refus;<A", "B et la route ne sont pas atteints")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 401, "le refus a posé le statut")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), `{"code":"non_autorise"}`, "le refus a posé le corps")
+FIN
+
+// Chaque middleware lit SES paramètres : la paire d'un autre middleware n'est pas visible.
+PROCEDURE scenario_parametres_de_middleware()
+	oCtx   est un cEbContexte          = EbTestContexteVide("GET", "x")
+	oRoute est un cEbRoute("GET", "x")
+	oRoute.PoseGestionnaire(EbTestGestionnairesHttp.EbTestRoute)
+	oCtx.PoseFinale(oRoute)
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareParam, "limite", "3/60")
+	oCtx.AjouteMiddleware(EbTestGestionnairesHttp.EbTestMiddlewareParam, "autre", "x")
+	oCtx.Suivant()
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "param=3/60|;param=|x;route;", "chaque middleware voit sa paire")
+FIN

@@ -1,0 +1,64 @@
+// Variables d'environnement de l'utilisateur en mémoire, pour les tests.
+cEbVariablesUtilisateurFictif est une Classe implemente iEbVariablesUtilisateur
+PRIVÉ
+	tabNoms      est un tableau de chaînes
+	tabValeurs   est un tableau de chaînes
+	tabGenres    est un tableau de chaînes
+	nNbEcritures est un entier             = 0
+	bPanne       est un booléen            = Faux
+
+	// Crée ou remplace une variable, avec son genre (« simple », « extensible » ou « autre »).
+	PROCEDURE PUBLIQUE Pose(sNom est une chaîne, sValeur est une chaîne, sGenre est une chaîne)
+		nPlace est un entier = :Cherche(sNom)
+		SI nPlace = 0 ALORS
+			TableauAjoute(:tabNoms, sNom)
+			TableauAjoute(:tabValeurs, sValeur)
+			TableauAjoute(:tabGenres, sGenre)
+		SINON
+			:tabValeurs[nPlace] = sValeur
+			:tabGenres[nPlace] = sGenre
+		FIN
+	FIN
+
+	// Fait échouer les écritures suivantes.
+	PROCEDURE PUBLIQUE PanneEcriture()
+		:bPanne = Vrai
+	FIN
+
+	PROCEDURE PUBLIQUE NbEcritures() : entier
+		RENVOYER :nNbEcritures
+	FIN
+
+	PROCEDURE PRIVÉE Cherche(sNom est une chaîne) : entier
+		POUR i = 1 À :tabNoms..Occurrence
+			SI :tabNoms[i] = sNom ALORS
+				RENVOYER i
+			FIN
+		FIN
+		RENVOYER 0
+	FIN
+
+	PROCEDURE PUBLIQUE Genre(sNom est une chaîne) : chaîne
+		nPlace est un entier = :Cherche(sNom)
+		SI nPlace = 0 ALORS
+			RENVOYER "absente"
+		FIN
+		RENVOYER :tabGenres[nPlace]
+	FIN
+
+	PROCEDURE PUBLIQUE Lit(sNom est une chaîne) : chaîne
+		nPlace est un entier = :Cherche(sNom)
+		SI nPlace = 0 ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER :tabValeurs[nPlace]
+	FIN
+
+	PROCEDURE PUBLIQUE Ecrit(sNom est une chaîne, sValeur est une chaîne)
+		SI :bPanne ALORS
+			ExceptionDéclenche(61, "écriture impossible dans le registre : accès refusé")
+		FIN
+		:Pose(sNom, sValeur, "simple")
+		:nNbEcritures = :nNbEcritures + 1
+	FIN
+FIN

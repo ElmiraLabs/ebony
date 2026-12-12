@@ -1,6 +1,5 @@
-// Lecture des arguments de « ebony new <nom> [--kit api|slim] [--base <fournisseur>] [--auth [--table utilisateurs|users]] [--json] » : fonctions pures, testées dans tests/unitaires/commandes/nouveau/.
-// Chaque option avec valeur s'écrit « --base valeur » ou « --base=valeur ». Les valeurs permises de --base et celle d'un projet sans option viennent du module qui offre les fournisseurs (manifeste « fournisseurs », cEbFournisseursModule) : le cœur n'en connaît aucune. Les options à un seul tiret ou à barre oblique (« -racine=… » du lanceur) sont ignorées, comme pour les autres commandes.
-// Toute erreur est une exception de code 25 (usage incorrect, code de sortie 2) : option inconnue, valeur absente ou refusée, « --table » sans « --auth ».
+// Lecture des arguments de « ebony new <nom> [--kit] [--base] [--auth [--table]] [--json] ». Fonctions pures.
+// Les valeurs de --base viennent du module qui offre les fournisseurs. Toute erreur est une exception de code 25.
 EbOptionsNouveau est une CollectionDeProcédures
 
 	// Table des utilisateurs choisie quand « --auth » est donné sans « --table ».
@@ -20,7 +19,7 @@ EbOptionsNouveau est une CollectionDeProcédures
 		FIN
 	FIN
 
-	// Refuse (code 25) une valeur de --base que l'installation n'offre pas, en disant celles qui existent ; refuse aussi --base quand aucun module n'offre de fournisseur (un module a été retiré de l'installation).
+	// Refuse (25) une valeur de --base que l'installation n'offre pas, en disant celles qui existent.
 	PROCEDURE EbVerifieFournisseur(sValeur est une chaîne, oFournisseurs est un cEbFournisseursModule)
 		SI PAS oFournisseurs.Propose() ALORS
 			ExceptionDéclenche(25, "L'option --base ne peut rien choisir : aucun module d'ebony installé n'offre de fournisseur de base de données.")
@@ -28,10 +27,14 @@ EbOptionsNouveau est une CollectionDeProcédures
 		EbVerifieValeurOption("--base", sValeur, oFournisseurs.ValeursEnListe())
 	FIN
 
-	// Lit les arguments qui suivent « new » (sans les options à un tiret) et rend le nom et les choix. oFournisseurs : ceux que l'installation offre (cEbBibliothequeInstallee.Fournisseurs) : valeurs permises de --base, et celle d'un projet sans option.
+	// Lit les arguments qui suivent « new » et rend le nom et les choix ; oFournisseurs : ceux que l'installation offre.
 	PROCEDURE EbAnalyseArgumentsNew(tabArgs est un tableau de chaînes, oFournisseurs est un cEbFournisseursModule) : cEbDemandeNew
-		sNom   est une chaîne = ""
-		sType  est une chaîne = EbKitDefaut()
+		sNom  est une chaîne = ""
+		sType est une chaîne = EbKitDefaut()
+		// Une installation sans module de base de données (le cœur seul) ne peut pas fournir le kit api : le défaut devient slim.
+		SI PAS oFournisseurs.Propose() ALORS
+			sType = "slim"
+		FIN
 		sBase  est une chaîne = oFournisseurs.Defaut()
 		bAuth  est un booléen = Faux
 		sTable est une chaîne = ""
@@ -90,6 +93,9 @@ EbOptionsNouveau est une CollectionDeProcédures
 				SELON sOption
 					CAS "--kit"
 					EbVerifieValeurOption(sOption, sValeur, EbKitsConnus())
+					SI sValeur = "api" ET PAS oFournisseurs.Propose() ALORS
+						ExceptionDéclenche(25, "Le kit api demande des modules (base de données, validation, authentification) que cette installation d'ebony n'a pas. Kit disponible : slim.")
+					FIN
 					sType = sValeur
 					CAS "--base"
 					EbVerifieFournisseur(sValeur, oFournisseurs)
@@ -106,13 +112,13 @@ EbOptionsNouveau est une CollectionDeProcédures
 		SI sTable <> "" ET PAS bAuth ALORS
 			ExceptionDéclenche(25, "L'option --table n'a de sens qu'avec --auth. Exemple : --auth --table " + sTable)
 		FIN
-		// Le kit slim est le cœur seul : ni base de données ni authentification (qui en dépend). Le dire, plutôt que de les ignorer en silence.
+		// Le kit slim est le cœur seul : sans base ni authentification, ce qu'on dit plutôt que de l'ignorer.
 		SI sType = "slim" ALORS
 			SI bBaseChoisie ALORS
-				ExceptionDéclenche(25, "L'option --base n'a de sens qu'avec le kit api : le kit slim n'a pas de base de données. Pour une base : --kit api (le défaut).")
+				ExceptionDéclenche(25, "L'option --base n'a de sens qu'avec le kit api : le kit slim n'a pas de base de données. Pour une base : --kit api.")
 			FIN
 			SI bAuth ALORS
-				ExceptionDéclenche(25, "L'option --auth n'a de sens qu'avec le kit api : le kit slim n'a ni base ni authentification. Pour l'authentification : --kit api (le défaut).")
+				ExceptionDéclenche(25, "L'option --auth n'a de sens qu'avec le kit api : le kit slim n'a ni base ni authentification. Pour l'authentification : --kit api.")
 			FIN
 			sBase = ""
 		FIN

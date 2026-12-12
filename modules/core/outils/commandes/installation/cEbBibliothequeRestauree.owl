@@ -1,4 +1,4 @@
-// Résultat de « ebony restore » : la bibliothèque du projet, restaurée ou déjà à jour. Objet valeur immuable, rempli par le constructeur.
+// Résultat de « ebony restore » : la bibliothèque du projet, restaurée ou déjà à jour. Valeur immuable.
 cEbBibliothequeRestauree est une Classe
 PRIVÉ
 	sVersion   est une chaîne = ""
@@ -11,7 +11,7 @@ PRIVÉ
 		:bDejaAJour = DejaAJour
 	FIN
 
-	// La version de la bibliothèque présente dans ebony/ (celle qui vient d'être copiée, ou celle qui s'y trouvait déjà) ; elle satisfait le minimum d'ebony.conf.
+	// La version de la bibliothèque présente dans ebony/ après l'opération.
 	PROCEDURE PUBLIQUE Version() : chaîne
 		RENVOYER :sVersion
 	FIN

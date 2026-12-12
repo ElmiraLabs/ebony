@@ -13,7 +13,7 @@ PROCEDURE EbTestAjoute(oOptions est un cEbOptionsProjet) : cEbEbonyAjoute
 FIN
 
 PROCEDURE scenario_etapes()
-	tabEtapes est un tableau de chaînes = EbEtapesInit()
+	tabEtapes est un tableau de chaînes = EbEtapesInit(EbTestOptionsAvecBurin("api", "sqlite", Faux, ""))
 	dbgVérifieEgalité(tabEtapes..Occurrence, 2, "deux étapes")
 	dbgVérifieEgalité(tabEtapes[1], "Copiez .env.exemple en .env et .env.secrets.exemple en .env.secrets", "copier le modèle")
 	dbgVérifieEgalité(tabEtapes[2], "ebony doctor", "vérifier")
@@ -51,4 +51,10 @@ PROCEDURE scenario_json_avec_options()
 	dbgVérifieVrai(j.auth.enabled, "authentification")
 	dbgVérifieEgalité(j.auth.table, "users", "table")
 	dbgVérifieEgalité(j.auth.mode, "opaque", "mode")
+FIN
+
+PROCEDURE scenario_etapes_du_coeur_seul()
+	tabEtapes est un tableau de chaînes = EbEtapesInit(EbTestOptionsAvecBurin("slim", "", Faux, ""))
+	dbgVérifieEgalité(tabEtapes..Occurrence, 1, "une étape : aucun modèle .env à copier")
+	dbgVérifieEgalité(tabEtapes[1], "ebony doctor", "vérifier")
 FIN

@@ -1,0 +1,46 @@
+// « ebony make middleware » : écrit app/http/Middleware<Nom>.owl dans le projet du dossier courant, sans jamais remplacer un fichier.
+// Erreurs : 25 nom absent, 28 fichier existant, 30 OWL mal placé, 31 pas un projet ebony, 62 identifiant de projet manquant.
+cEbMakeMiddleware est une Classe
+PRIVÉ
+	oLecture  est un iEbSystemeFichiers
+	oEcriture est un iEbEcritureFichiers
+
+	PROCEDURE Constructeur(lecture est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
+		:oLecture <- lecture
+		:oEcriture <- ecriture
+	FIN
+
+	// tabNom : les arguments du nom (un ou plusieurs mots). bSimulation : dit ce qui serait écrit sans rien écrire.
+	PROCEDURE PUBLIQUE Execute(tabNom est un tableau de chaînes, bSimulation est un booléen) : cEbMiddlewareGenere
+		tabMots est un tableau de chaînes = EbMotsDuNomMake(tabNom)
+		SI tabMots..Occurrence = 0 ALORS
+			ExceptionDéclenche(25, "Il manque le nom du middleware (ou il n'a ni lettre ni chiffre latin). Exemple : ebony make middleware Journal")
+		FIN
+		sLancement est une chaîne = :oLecture.DossierDeLancement()
+		SI PAS EbMemeChemin(sLancement, :oLecture.DossierActif()) ALORS
+			ExceptionDéclenche(30, "owl ne travaille pas dans " + sLancement + " : le fichier serait écrit au mauvais endroit. Lancez « ebony doctor » pour voir pourquoi.")
+		FIN
+		sConf est une chaîne = EbJointChemin(sLancement, "ebony.conf")
+		SI PAS :oLecture.FichierExiste(sConf) ALORS
+			ExceptionDéclenche(31, "Ce dossier n'est pas un projet ebony : ebony.conf est introuvable dans " + sLancement + ". Placez-vous dans le dossier d'un projet, ou créez-en un avec « ebony new <nom> ».")
+		FIN
+		sIdentifiant est une chaîne = EbTexteDeLaConf(:oLecture.LitTexte(sConf), "projet", "identifiant")
+		SI sIdentifiant = "" ALORS
+			ExceptionDéclenche(62, "ebony.conf n'indique pas l'identifiant du projet (projet.identifiant) : sans lui, ebony ne sait pas comment nommer le middleware. Corrigez-le, ou recréez le projet avec « ebony new ».")
+		FIN
+		sPascal     est une chaîne = EbPascalMake(tabMots)
+		sCollection est une chaîne = EbCollectionMiddleware(sIdentifiant, sPascal)
+		sProcedure  est une chaîne = EbProcedureMiddleware(sIdentifiant, sPascal)
+		sChemin     est une chaîne = EbCheminMiddleware(sPascal)
+		sComplet    est une chaîne = EbJointChemin(sLancement, sChemin)
+		SI :oLecture.FichierExiste(sComplet) ALORS
+			ExceptionDéclenche(28, "Rien n'a été écrit : " + sChemin + " existe déjà, et ebony ne remplace rien. Renommez-le ou déplacez-le, puis relancez, ou choisissez un autre nom.")
+		FIN
+		SI PAS bSimulation ALORS
+			:oEcriture.CreeDossier(EbJointChemin(sLancement, "app/http"))
+			:oEcriture.EcritTexte(sComplet, EbContenuDuMiddleware(sCollection, sProcedure, EbSegmentMake(tabMots)))
+		FIN
+		oGenere est un cEbMiddlewareGenere(sChemin, sCollection, sProcedure, bSimulation)
+		RENVOYER oGenere
+	FIN
+FIN

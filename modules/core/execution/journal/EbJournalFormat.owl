@@ -1,5 +1,4 @@
-// Fonctions pures du journal : échappement JSON et rang des niveaux. Testées dans tests/unitaires/execution/journal/.
-// Le JSON est écrit à la main (pas avec les fonctions JSON d'OWL) : l'ordre des champs est à nous, donc le format est stable, et une ligne ne contient jamais de saut de ligne.
+// Fonctions pures du journal : échappement JSON et rang des niveaux.
 EbJournalFormat est une CollectionDeProcédures
 
 	// Un chiffre hexadécimal minuscule (0 à 15).
@@ -7,8 +6,7 @@ EbJournalFormat est une CollectionDeProcédures
 		RENVOYER Milieu("0123456789abcdef", nValeur + 1, 1)
 	FIN
 
-	// Un texte entre guillemets, échappé comme l'exige JSON (RFC 8259) : guillemet, barre oblique inverse et caractères de commande (code inférieur à 32).
-	// Les sauts de ligne deviennent « \n » : un événement tient toujours sur une seule ligne. Les autres caractères, accents compris, restent tels quels (UTF-8).
+	// Un texte entre guillemets, échappé comme l'exige JSON (RFC 8259).
 	PROCEDURE EbJournalChaineJson(sTexte est une chaîne) : chaîne
 		sRes est une chaîne = Caract(34)
 		POUR i = 1 À Taille(sTexte)
@@ -37,7 +35,7 @@ EbJournalFormat est une CollectionDeProcédures
 		RENVOYER sRes
 	FIN
 
-	// Le rang d'un niveau : debug 1, info 2, warn 3, error 4 ; 0 si le nom n'est pas un niveau. Un niveau plus haut masque les plus bas.
+	// Le rang d'un niveau : debug 1, info 2, warn 3, error 4 ; 0 si inconnu.
 	PROCEDURE EbJournalRangNiveau(sNiveau est une chaîne) : entier
 		SELON sNiveau
 			CAS "debug"

@@ -18,7 +18,7 @@
 function Install-Ebony {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
-    $versionOwlReference = '1.9.0'
+    $versionOwlMinimale = '1.11.0'
     $adresseParDefaut = 'https://github.com/ElmiraLabs/ebony/releases/latest/download'
     $base = $env:EBONY_URL_BASE
     if ([string]::IsNullOrEmpty($base)) { $base = $adresseParDefaut }
@@ -27,7 +27,7 @@ function Install-Ebony {
     function Avertit([string]$Message) { Write-Host ("ebony : ATTENTION : " + $Message) -ForegroundColor Yellow }
     function Echoue([string]$Message) { Write-Host ("ebony : ECHEC : " + $Message) -ForegroundColor Red }
 
-    # 1. OWL : present dans le PATH, et la version de reference (une autre version n'empeche pas l'installation : "ebony doctor" la signalera).
+    # 1. OWL : present dans le PATH, et la version minimale (une version plus ancienne n'empeche pas l'installation : "ebony doctor" la signalera).
     $owl = Get-Command owl -ErrorAction SilentlyContinue
     if ($null -eq $owl) {
         Echoue "la commande owl est introuvable dans le PATH. Installez d'abord OWL (https://github.com/followthewhiteowl/neowl), ouvrez un nouveau terminal, puis relancez. Rien n'a ete installe."
@@ -36,7 +36,7 @@ function Install-Ebony {
     $texteVersionOwl = (& owl --version 2>&1 | Select-Object -First 1)
     $trouveVersionOwl = [regex]::Match("$texteVersionOwl", '\d+\.\d+\.\d+')
     if (-not $trouveVersionOwl.Success) { Avertit ("la version d'OWL n'a pas pu etre lue (owl --version : " + $texteVersionOwl + ").") }
-    elseif ($trouveVersionOwl.Value -ne $versionOwlReference) { Avertit ("OWL " + $trouveVersionOwl.Value + " est installe ; ebony est verifie avec OWL " + $versionOwlReference + ". L'installation continue.") }
+    elseif ([version]$trouveVersionOwl.Value -lt [version]$versionOwlMinimale) { Avertit ("OWL " + $trouveVersionOwl.Value + " est installe ; ebony demande au moins OWL " + $versionOwlMinimale + ". L'installation continue.") }
 
     # 2. Le dossier temporaire : sans accent ni espace (owl n'ouvre pas un chemin absolu accentue en 1.8.1). On essaie le dossier temporaire de l'utilisateur, son nom court 8.3, puis ProgramData.
     function ProblematiqueChemin([string]$Chemin) { return ($Chemin -match '[^\x21-\x7E]') }

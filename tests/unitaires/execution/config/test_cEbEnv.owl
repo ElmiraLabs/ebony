@@ -1,5 +1,4 @@
-// Tests de cEbEnv avec des fichiers en mémoire : lecture, priorité des sources, contrôle des types, schéma invalide,
-// messages (jamais la valeur d'un secret), arrêt du démarrage avec toutes les erreurs.
+// Tests de cEbEnv avec des fichiers en mémoire : lecture, priorité des sources, types, schéma invalide, messages sans valeur de secret, arrêt avec toutes les erreurs.
 
 // Des fichiers en mémoire et le cEbEnv qui les lit : neufs avant CHAQUE scénario (voir avantChaqueTest). Le scénario y pose ses fichiers (gDisqueEnv.AjouteFichier) puis appelle gEnv.Charge.
 gDisqueEnv est un cEbLectureEnvFictive

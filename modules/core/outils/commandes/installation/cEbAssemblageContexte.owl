@@ -1,0 +1,98 @@
+// Assemble le contexte de requête d'un projet : le cEbContexte.owl du cœur, puis les méthodes des modules. Fonction pure sur du texte.
+// Sans fragment, la base est rendue intacte ; les méthodes s'insèrent après la ligne du marqueur, dans l'ordre reçu.
+cEbAssemblageContexte est une Classe
+
+	// La ligne de commentaire du cœur, dans cEbContexte.owl, qui marque où s'insèrent les méthodes des modules.
+	PROCEDURE PUBLIQUE Marqueur() : chaîne
+		RENVOYER "// <ebony:contexte-modules>"
+	FIN
+
+	// Le texte assemblé. Lève (22) si la base n'a pas le marqueur, (28) si deux méthodes portent le même nom.
+	PROCEDURE PUBLIQUE Assemble(sBase est une chaîne, tabFragments est un tableau) : chaîne
+		SI tabFragments..Occurrence = 0 ALORS
+			RENVOYER sBase
+		FIN
+		nMarque est un entier = Position(sBase, :Marqueur())
+		SI nMarque < 1 ALORS
+			ExceptionDéclenche(22, "Le contexte du cœur n'a pas la zone d'insertion « " + :Marqueur() + " » : la bibliothèque d'ebony est abîmée ou trop ancienne. Réinstallez ebony.")
+		FIN
+		:ExigeSansConflit(sBase, tabFragments)
+		sBloc est une chaîne = ""
+		POUR TOUT oFragment DE tabFragments
+			sBloc += :Methode(oFragment)
+		FIN
+		sBloc = EbAligneDeclarations(sBloc)
+		SI Position(sBase, Caract(13) + Caract(10)) > 0 ALORS
+			sBloc = Remplace(sBloc, Caract(10), Caract(13) + Caract(10))
+		FIN
+		// La fin de la ligne du marqueur : on insère après elle (sinon, à la fin du texte).
+		sDepuisMarque est une chaîne = Droite(sBase, Taille(sBase) - nMarque + 1)
+		nFinLigne     est un entier  = Position(sDepuisMarque, Caract(10))
+		SI nFinLigne < 1 ALORS
+			RENVOYER sBase + Caract(10) + sBloc
+		FIN
+		RENVOYER Gauche(sBase, nMarque - 1 + nFinLigne) + sBloc + Droite(sBase, Taille(sBase) - (nMarque - 1 + nFinLigne))
+	FIN
+
+	// Le texte d'une méthode : une ligne vide, l'en-tête, le corps indenté, FIN.
+	PROCEDURE PUBLIQUE Methode(oFragment est un cEbFragmentContexte) : chaîne
+		sEntete est une chaîne = "PROCEDURE PUBLIQUE " + oFragment.Nom() + "(" + oFragment.Parametres() + ")"
+		SI oFragment.TypeRendu() <> "" ALORS
+			sEntete += " : " + oFragment.TypeRendu()
+		FIN
+		sTexte est une chaîne = Caract(10)
+		sTexte += Caract(9) + sEntete + Caract(10)
+		POUR TOUT sLigne DE oFragment.Lignes()
+			sTexte += Caract(9) + Caract(9) + sLigne + Caract(10)
+		FIN
+		sTexte += Caract(9) + "FIN" + Caract(10)
+		RENVOYER sTexte
+	FIN
+
+	// Refuse (28) un nom de méthode déjà pris ; OWL ne distingue ni la casse ni les accents.
+	PROCEDURE PUBLIQUE ExigeSansConflit(sBase est une chaîne, tabFragments est un tableau)
+		tVus est un tableau associatif
+		POUR TOUT sNom DE :NomsDeclares(sBase)
+			tVus[:Replie(sNom)] = "le cœur"
+		FIN
+		POUR TOUT oFragment DE tabFragments
+			sCle est une chaîne = :Replie(oFragment.Nom())
+			SI TableauCherche(tVus, sCle) > 0 ALORS
+				ExceptionDéclenche(28, "Le module « " + oFragment.Module() + " » ajoute au contexte la méthode « " + oFragment.Nom() + " », déjà prise par " + tVus[sCle] + " (OWL ne distingue ni la casse ni les accents).")
+			FIN
+			tVus[sCle] = "le module « " + oFragment.Module() + " »"
+		FIN
+	FIN
+
+	// Les noms des méthodes d'un texte OWL, dans l'ordre.
+	PROCEDURE PUBLIQUE NomsDeclares(sTexte est une chaîne) : tableau de chaînes
+		tabNoms est un tableau de chaînes
+		POUR TOUT sBrute DE ChaîneDécoupe(sTexte, Caract(10))
+			sLigne est une chaîne = SansEspace(Remplace(Remplace(sBrute, Caract(13), ""), Caract(9), " "))
+			SI Majuscule(Gauche(sLigne, 10)) = "PROCEDURE " ALORS
+				sReste      est une chaîne = Droite(sLigne, Taille(sLigne) - 10)
+				nParenthese est un entier  = Position(sReste, "(")
+				SI nParenthese > 1 ALORS
+					sTete  est une chaîne = SansEspace(Gauche(sReste, nParenthese - 1))
+					nDebut est un entier  = 1
+					POUR i = 1 À Taille(sTete)
+						SI Milieu(sTete, i, 1) = " " OU Milieu(sTete, i, 1) = Caract(9) ALORS
+							nDebut = i + 1
+						FIN
+					FIN
+					TableauAjoute(tabNoms, Droite(sTete, Taille(sTete) - nDebut + 1))
+				FIN
+			FIN
+		FIN
+		RENVOYER tabNoms
+	FIN
+
+	// Le nom sans accent ni majuscule : la forme sous laquelle OWL compare deux identifiants.
+	PROCEDURE PUBLIQUE Replie(sNom est une chaîne) : chaîne
+		sRes est une chaîne = ""
+		POUR i = 1 À Taille(sNom)
+			sRes += EbSansAccent(Milieu(sNom, i, 1))
+		FIN
+		RENVOYER Minuscule(sRes)
+	FIN
+FIN

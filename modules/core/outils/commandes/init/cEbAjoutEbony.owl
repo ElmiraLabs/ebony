@@ -1,18 +1,13 @@
-// « ebony init » : ajoute ebony à un projet OWL qui existe déjà (un dossier avec projet.owl, sans ebony.conf), dans le dossier d'où l'utilisateur a lancé ebony.
-// NON DESTRUCTIF : n'écrase aucun fichier, y compris projet.owl, qui est seulement lu pour y trouver l'identifiant du projet.
-//   - Écrit toujours : ebony/ (copie de la bibliothèque), ebony.conf (en dernier : sa présence dit que l'ajout est terminé) et, avec --auth, les fichiers que les modules fournissent (config/Auth.owl).
-//   - N'écrit que s'ils manquent : .gitignore, .env.exemple, .env.secrets.exemple, config/env.json (le schéma de la configuration), README.md. S'ils existent, ils sont conservés ; si le .gitignore, le .env.exemple ou le .env.secrets.exemple n'a pas ce qu'ebony attend, une note le dit.
-//   - Tout est vérifié AVANT d'écrire. Un conflit (ebony/ ou un fichier d'un module comme config/Auth.owl déjà présents) est refusé en les listant tous, sans rien écrire.
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 20 nom du dossier refusé, 21 OWL mal placé, 22 installation d'ebony illisible, 24 écriture interrompue, 26 pas un projet OWL, 27 ebony déjà présent, 28 conflit.
+// « ebony init » : ajoute ebony à un projet OWL existant, sans rien écraser (projet.owl est seulement lu).
+// Tout est vérifié avant d'écrire ; ebony.conf est écrit en dernier. Erreurs : 20 à 22, 24 et 26 à 28.
 cEbAjoutEbony est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
 	// Vrai si quelque chose (fichier ou dossier) porte ce nom.
@@ -45,8 +40,7 @@ PRIVÉ
 		oInstallee.Choisit(EbModulesDuKit(options.Kit()))
 		oInstallee.Verifie()
 		sVersion est une chaîne = oInstallee.Version()
-		// Ce que les modules installés déclarent dans leur manifeste : leurs variables s'ajoutent au schéma de configuration, leurs fichiers sont écrits dans le projet.
-		// Un fichier qui exige une capacité (« capacite ») n'est écrit que si le fournisseur du projet l'offre : le manifeste du module qui offre le fournisseur le dit.
+		// Les variables et fichiers déclarés par les manifestes des modules installés.
 		options = options.AvecModules(oInstallee.VariablesModules(options.BaseDonnees()), EbFichiersAEcrire(oInstallee.FichiersModules(), options, "init", oInstallee.Fournisseurs()))
 		// Les composants que ces modules apportent à l'application : ils vont dans le registre app/Composants.owl.
 		tabComposants est un tableau = oInstallee.ComposantsModules()
@@ -56,11 +50,11 @@ PRIVÉ
 		SI :Occupe(EbJointChemin(sLancement, "ebony")) ALORS
 			sConflits = "ebony/"
 		FIN
-		// app doit pouvoir porter le registre : un fichier de ce nom l'en empêcherait (un dossier app existant est normal, le projet en a le plus souvent un).
-		SI :oSysteme.FichierExiste(EbJointChemin(sLancement, "app")) ALORS
-			sConflits += EbSeparateur(sConflits) + "app (un fichier porte ce nom)"
+		// Un fichier au nom du dossier du registre l'en empêcherait.
+		SI :oSysteme.FichierExiste(EbJointChemin(sLancement, EbDossierRegistre(:oSysteme, sLancement))) ALORS
+			sConflits += EbSeparateur(sConflits) + EbDossierRegistre(:oSysteme, sLancement) + " (un fichier porte ce nom)"
 		FIN
-		// Les fichiers des modules : un dossier de premier niveau (config, database) ne doit pas être un fichier ; un fichier qui existe déjà est un conflit, sauf si le module demande de le conserver.
+		// Un dossier de premier niveau ne doit pas être un fichier ; un fichier existant est un conflit, sauf s'il est à conserver.
 		POUR TOUT oFichierModule DE options.FichiersModules()
 			sDossierModule est une chaîne = Gauche(oFichierModule.Chemin(), Position(oFichierModule.Chemin(), "/") - 1)
 			SI :oSysteme.FichierExiste(EbJointChemin(sLancement, sDossierModule)) ALORS
@@ -90,7 +84,7 @@ PRIVÉ
 		TableauAjoute(tabConserves, "projet.owl")
 		TableauAjoute(tabCrees, "ebony/")
 
-		// .gitignore, .env.exemple, .env.secrets.exemple, config/env.json, README.md : créés seulement s'ils manquent. Sinon conservés, avec une note si leur contenu n'est pas celui qu'ebony attend.
+		// Créés seulement s'ils manquent ; sinon conservés, avec une note si leur contenu diffère.
 		sGitignore        est une chaîne = EbJointChemin(sLancement, ".gitignore")
 		sEnvExemple       est une chaîne = EbJointChemin(sLancement, ".env.exemple")
 		sSecretsExemple   est une chaîne = EbJointChemin(sLancement, ".env.secrets.exemple")
@@ -99,9 +93,10 @@ PRIVÉ
 		sReadme           est une chaîne = EbJointChemin(sLancement, "README.md")
 		sAgents           est une chaîne = EbJointChemin(sLancement, "AGENTS.md")
 		bGitignore        est un booléen = PAS :oSysteme.FichierExiste(sGitignore)
-		bEnvExemple       est un booléen = PAS :oSysteme.FichierExiste(sEnvExemple)
-		bSecretsExemple   est un booléen = PAS :oSysteme.FichierExiste(sSecretsExemple)
-		bSchemaEnv        est un booléen = PAS :oSysteme.FichierExiste(sSchemaEnv)
+		bModules          est un booléen = EbModulesDuKit(options.Kit())..Occurrence > 0
+		bEnvExemple       est un booléen = bModules ET PAS :oSysteme.FichierExiste(sEnvExemple)
+		bSecretsExemple   est un booléen = bModules ET PAS :oSysteme.FichierExiste(sSecretsExemple)
+		bSchemaEnv        est un booléen = bModules ET PAS :oSysteme.FichierExiste(sSchemaEnv)
 		bReadme           est un booléen = PAS :oSysteme.FichierExiste(sReadme)
 		bAgents           est un booléen = PAS :oSysteme.FichierExiste(sAgents)
 		sEnvAttendu       est une chaîne = EbContenuEnvExemple(sDossier, options)
@@ -119,7 +114,9 @@ PRIVÉ
 		SI bEnvExemple ALORS
 			TableauAjoute(tabCrees, ".env.exemple")
 		SINON
-			TableauAjoute(tabConserves, ".env.exemple")
+			SI :oSysteme.FichierExiste(sEnvExemple) ALORS
+				TableauAjoute(tabConserves, ".env.exemple")
+			FIN
 			SI options.ABase() ALORS
 				TableauAjoute(tabNotes, "Votre .env.exemple n'a pas été modifié. Variables de la base " + options.BaseDonnees() + " : " + EbVariablesEnv(sEnvAttendu) + ".")
 			FIN
@@ -127,7 +124,9 @@ PRIVÉ
 		SI bSecretsExemple ALORS
 			TableauAjoute(tabCrees, ".env.secrets.exemple")
 		SINON
-			TableauAjoute(tabConserves, ".env.secrets.exemple")
+			SI :oSysteme.FichierExiste(sSecretsExemple) ALORS
+				TableauAjoute(tabConserves, ".env.secrets.exemple")
+			FIN
 			SI sSecretsVariables <> "" ALORS
 				TableauAjoute(tabNotes, "Votre .env.secrets.exemple n'a pas été modifié. Mettez dans .env.secrets les secrets de la base " + options.BaseDonnees() + " : " + sSecretsVariables + ".")
 			FIN
@@ -135,7 +134,9 @@ PRIVÉ
 		SI bSchemaEnv ALORS
 			TableauAjoute(tabCrees, "config/env.json")
 		SINON
-			TableauAjoute(tabConserves, "config/env.json")
+			SI :oSysteme.FichierExiste(sSchemaEnv) ALORS
+				TableauAjoute(tabConserves, "config/env.json")
+			FIN
 			SI options.ABase() ALORS
 				TableauAjoute(tabNotes, "Votre config/env.json n'a pas été modifié. Vérifiez-le avec « ebony env », et ajoutez-y les variables de la base " + options.BaseDonnees() + " : " + EbVariablesEnv(sEnvAttendu) + ".")
 			FIN
@@ -150,17 +151,20 @@ PRIVÉ
 		SINON
 			TableauAjoute(tabConserves, "AGENTS.md")
 		FIN
-		// Le registre des composants : écrit s'il manque, conservé sinon (un fichier du projet n'est jamais écrasé). Le service du projet n'est pas touché : c'est à son auteur de l'appeler, la note dit comment.
-		sApp      est une chaîne = EbJointChemin(sLancement, "app")
-		sRegistre est une chaîne = EbJointChemin(sApp, "Composants.owl")
-		bRegistre est un booléen = PAS :oSysteme.FichierExiste(sRegistre)
+		// Le registre des composants : écrit s'il manque, conservé sinon ; le service n'est pas touché.
+		sDossierReg est une chaîne = EbDossierRegistre(:oSysteme, sLancement)
+		sApp        est une chaîne = EbJointChemin(sLancement, sDossierReg)
+		sRegistre   est une chaîne = EbJointChemin(sApp, "Composants.owl")
+		bRegistre   est un booléen = bModules ET PAS :oSysteme.FichierExiste(sRegistre)
 		SI bRegistre ALORS
-			TableauAjoute(tabCrees, "app/Composants.owl")
-			TableauAjoute(tabNotes, "app/Composants.owl liste les composants des modules du projet (la base de données, par exemple) ; Ebony le gère. Votre service doit l'appeler pour les démarrer : dans son FinInitialisation, après la création de oApp, ajoutez « POUR TOUT oComposant DE " + EbNomComposantsDeclares(sIdentifiant) + "() », puis « oApp.Ajoute(oComposant) » et « FIN » (voir le guide d'adoption).")
+			TableauAjoute(tabCrees, sDossierReg + "/Composants.owl")
+			TableauAjoute(tabNotes, sDossierReg + "/Composants.owl liste les composants que les modules du projet apportent ; Ebony le gère. Votre service doit l'appeler pour les démarrer : dans son FinInitialisation, après la création de oApp, ajoutez « POUR TOUT oComposant DE " + EbNomComposantsDeclares(sIdentifiant) + "() », puis « oApp.Ajoute(oComposant) » et « FIN » (voir le guide d'adoption).")
 		SINON
-			TableauAjoute(tabConserves, "app/Composants.owl")
+			SI :oSysteme.FichierExiste(sRegistre) ALORS
+				TableauAjoute(tabConserves, sDossierReg + "/Composants.owl")
+			FIN
 		FIN
-		// Les fichiers que les modules fournissent (leur manifeste : par exemple config/Auth.owl avec --auth). Un fichier « à conserver » qui existe déjà n'est pas réécrit (un fichier du projet n'est jamais écrasé).
+		// Les fichiers des modules ; un fichier « à conserver » déjà présent n'est pas réécrit.
 		POUR TOUT oFichierModule DE options.FichiersModules()
 			SI oFichierModule.Conserve() ET :oSysteme.FichierExiste(EbJointChemin(sLancement, Remplace(oFichierModule.Chemin(), "/", "\"))) ALORS
 				TableauAjoute(tabConserves, oFichierModule.Chemin())
@@ -189,7 +193,7 @@ PRIVÉ
 			FIN
 			SI bRegistre ALORS
 				:oEcriture.CreeDossier(sApp)
-				:oEcriture.EcritTexte(sRegistre, EbAligneDeclarations(EbContenuComposants(sIdentifiant, tabComposants, options)))
+				:oEcriture.EcritTexte(sRegistre, EbTexteOwlGenere(EbContenuComposants(sIdentifiant, tabComposants, options)))
 			FIN
 			SI bSchemaEnv ALORS
 				:oEcriture.CreeDossier(sConfigDossier)
@@ -199,7 +203,7 @@ PRIVÉ
 				sFichierModule est une chaîne = EbJointChemin(sLancement, Remplace(oFichierModule.Chemin(), "/", "\"))
 				SI PAS oFichierModule.Conserve() OU PAS :oSysteme.FichierExiste(sFichierModule) ALORS
 					:oEcriture.CreeDossier(EbParentChemin(sFichierModule))
-					:oEcriture.EcritTexte(sFichierModule, EbAligneDeclarations(oFichierModule.Contenu()))
+					:oEcriture.EcritTexte(sFichierModule, EbTexteOwlGenere(oFichierModule.Contenu()))
 				FIN
 			FIN
 			:oEcriture.EcritTexte(EbJointChemin(sLancement, "ebony.conf"), EbContenuConfAvecOptions(sNom, sDossier, sIdentifiant, sVersion, options))

@@ -1,6 +1,5 @@
-// Tests de cEbApplication : démarrage, arrêt, idempotence, composants, santé, configuration invalide. Disque et sortie fictifs, composants fictifs : le cycle de vie du cœur ne connaît aucun composant réel.
-// Non testé ici : la création du dossier d'une base SQLite sur disque (vérifiée par le test d'intégration du lanceur, qui lance un vrai service) ; l'ordre inverse de fermeture de deux composants (non observable avec les fictifs actuels).
-// Les scénarios où le composant est la VRAIE base (SQLite en mémoire, PostgreSQL injoignable) sont dans tests/unitaires/execution/donnees/test_cEbApplicationAvecBase.owl : ils appartiennent au module burin.
+// Tests de cEbApplication : démarrage, arrêt, idempotence, composants, santé, configuration invalide, avec disque, sortie et composants fictifs.
+// Les scénarios avec la vraie base sont dans tests/unitaires/execution/donnees/test_cEbApplicationAvecBase.owl.
 
 // Fichiers de configuration en mémoire, journal en mémoire, horloge fixe, et l'application qui les assemble : neufs avant CHAQUE scénario (voir avantChaqueTest).
 gDisqueApp   est un cEbLectureEnvFictive
@@ -43,7 +42,7 @@ FIN
 
 // Avant Démarre(), l'application n'est pas démarrée et n'est pas saine : rien n'est sondé.
 PROCEDURE scenario_avant_le_demarrage()
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	dbgVérifieFaux(gApplication.EstDemarree(), "pas démarrée")
 	dbgVérifieFaux(gApplication.Sante().Saine(), "pas saine avant le démarrage")
 	dbgVérifieEgalité(gApplication.Sante().Corps(), `{"statut":"degrade"}`, "le corps avant le démarrage")
@@ -53,7 +52,7 @@ FIN
 
 // Un démarrage normal : la configuration est chargée, le composant s'ouvre, le journal le dit, et la santé le nomme « ok ».
 PROCEDURE scenario_demarrage_normal()
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	gApplication.Démarre()
 	dbgVérifieVrai(gApplication.EstDemarree(), "démarrée")
 	dbgVérifieEgalité(oComposant.NbOuvertures(), 1, "le composant est ouvert")
@@ -74,7 +73,7 @@ FIN
 
 // Deux Démarre() de suite (le code au sommet d'un service peut s'exécuter deux fois) ne démarrent qu'une fois.
 PROCEDURE scenario_demarrage_idempotent()
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	gApplication.Démarre()
 	gApplication.Démarre()
 	dbgVérifieEgalité(EbTestCompte("Application démarrée"), 1, "un seul démarrage journalisé")
@@ -83,7 +82,7 @@ FIN
 
 // L'arrêt ferme le composant et se dit une seule fois, même demandé deux fois.
 PROCEDURE scenario_arret_idempotent()
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	gApplication.Démarre()
 	gApplication.Arrête()
 	gApplication.Arrête()
@@ -95,7 +94,7 @@ FIN
 
 // Arrêter une application qui n'a jamais démarré ne fait rien et n'échoue pas.
 PROCEDURE scenario_arret_sans_demarrage()
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	gApplication.Arrête()
 	dbgVérifieEgalité(gSortieApp.NbLignes(), 0, "rien dans le journal")
 	dbgVérifieEgalité(oComposant.NbFermetures(), 0, "rien n'est fermé")
@@ -124,7 +123,7 @@ FIN
 // Le niveau du journal vient de LOG_NIVEAU quand il est donné : en « error », les informations de démarrage ne sont pas écrites.
 PROCEDURE scenario_niveau_du_journal_vient_de_l_environnement()
 	gDisqueApp.AjouteFichier(".env", "LOG_NIVEAU=error" + Caract(10))
-	oComposant est un cEbComposantFictif = EbTestAjouteComposant(gApplication, "base")
+	oComposant est un cEbComposantFictif <- EbTestAjouteComposant(gApplication, "base")
 	gApplication.Démarre()
 	dbgVérifieEgalité(gSortieApp.NbLignes(), 0, "aucune information écrite au niveau error")
 FIN
@@ -168,7 +167,7 @@ PROCEDURE scenario_sante_nomme_chaque_composant()
 	dbgVérifieVrai(gApplication.Sante().Saine(), "saine quand tous répondent")
 	dbgVérifieEgalité(gApplication.Sante().Corps(), `{"statut":"ok","cache":"ok","courriel":"ok"}`, "tous ok, dans l'ordre d'ajout")
 	oDeux.DefinitRepond(Faux)
-	oSante est un cEbSante = gApplication.Sante()
+	oSante est un cEbSante <- gApplication.Sante()
 	dbgVérifieFaux(oSante.Saine(), "pas saine quand un composant ne répond pas")
 	dbgVérifieEgalité(oSante.Corps(), `{"statut":"degrade","cache":"ok","courriel":"indisponible"}`, "le fautif est nommé")
 	dbgVérifieEgalité(oUn.NbSondes(), 3, "chaque appel de Sante() sonde une fois : 3 appels, 3 sondes")

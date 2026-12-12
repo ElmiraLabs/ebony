@@ -1,0 +1,18 @@
+// Double de test : la trace de ce que les gestionnaires et middlewares de test ont fait, dans l'ordre, dans un membre GLOBAL.
+cEbTestTraceHttp est une Classe
+PRIVÉ
+	GLOBAL
+	sTrace est une chaîne = ""
+
+	PROCEDURE PUBLIQUE GLOBALE Remet()
+		cEbTestTraceHttp.sTrace = ""
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Note(sTexte est une chaîne)
+		cEbTestTraceHttp.sTrace = cEbTestTraceHttp.sTrace + sTexte
+	FIN
+
+	PROCEDURE PUBLIQUE GLOBALE Lit() : chaîne
+		RENVOYER cEbTestTraceHttp.sTrace
+	FIN
+FIN

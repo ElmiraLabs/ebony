@@ -1,5 +1,4 @@
-// Adaptateur de test du port iEbClientHttp : renvoie la réponse qu'on lui a préparée, sans réseau, et garde la dernière requête reçue pour que le test la vérifie.
-// Par défaut il répond 200 OK avec un corps vide ; DefinitReponse() change statut, raison et corps, AjouteEnteteReponse() ajoute un en-tête, DefinitPanne() simule « aucune réponse ».
+// Client HTTP de test : rend la réponse préparée, sans réseau, et garde la dernière requête reçue.
 cEbClientHttpFictif est une Classe implemente iEbClientHttp
 PRIVÉ
 	nStatut    est un entier             = 200
@@ -38,7 +37,7 @@ PRIVÉ
 	FIN
 
 	PROCEDURE PUBLIQUE Envoie(demande est un cEbDemandeHttp) : cEbReponseHttp
-		:oDerniere = demande
+		:oDerniere <- demande
 		:nNbEnvois = :nNbEnvois + 1
 		oReponse est un cEbReponseHttp(:nStatut, :sRaison, :tabNoms, :tabValeurs, :sCorps, 12)
 		RENVOYER oReponse

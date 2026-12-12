@@ -1,17 +1,14 @@
-// « ebony new <nom> » : crée un projet minimal (ebony.conf, projet.owl, .gitignore, .env.exemple, .env.secrets.exemple, config/env.json (le schéma de la configuration), app/http/Service<Nom>.owl (le service REST), app/Composants.owl (le registre des composants), README.md et ebony/, copie de la bibliothèque d'exécution) dans un dossier neuf
-// du dossier d'où l'utilisateur a lancé ebony. Le nom est libre ; le dossier et l'identifiant OWL en sont déduits (voir EbNomProjet).
-// Tout est vérifié AVANT d'écrire : nom, placement d'OWL, installation d'ebony, version de la bibliothèque, dossier cible. OWL n'a pas de suppression récursive
-// de dossier : on ne tente pas de « défaire » une création, on dit précisément ce qui a pu rester si une écriture échoue malgré tout.
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 20 nom refusé, 21 OWL mal placé, 22 installation d'ebony illisible, 23 dossier cible occupé, 24 écriture interrompue.
+// « ebony new <nom> » : crée un projet minimal dans un dossier neuf du dossier de lancement ; le dossier et l'identifiant se déduisent du nom.
+// Tout est vérifié avant d'écrire ; rien n'est défait si une écriture échoue, le message dit ce qui a pu rester.
+// Erreurs : 20 nom refusé, 21 OWL mal placé, 22 installation illisible, 23 dossier occupé, 24 écriture interrompue.
 cEbCreationProjet est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
 	PROCEDURE PUBLIQUE ExecuteAvecOptions(nom est une chaîne, options est un cEbOptionsProjet) : cEbProjetCree
@@ -32,11 +29,13 @@ PRIVÉ
 		oInstallee.Choisit(EbModulesDuKit(options.Kit()))
 		oInstallee.Verifie()
 		sVersion est une chaîne = oInstallee.Version()
-		// Ce que les modules installés déclarent dans leur manifeste : leurs variables s'ajoutent au schéma de configuration, leurs fichiers sont écrits dans le projet.
-		// Un fichier qui exige une capacité (« capacite ») n'est écrit que si le fournisseur du projet l'offre : le manifeste du module qui offre le fournisseur le dit.
+		// Les variables et fichiers déclarés par les manifestes des modules installés.
 		options = options.AvecModules(oInstallee.VariablesModules(options.BaseDonnees()), EbFichiersAEcrire(oInstallee.FichiersModules(), options, "new", oInstallee.Fournisseurs()))
-		// Les composants que ces modules apportent à l'application : ils vont dans le registre app/Composants.owl, que le service appelle.
+		// Les composants des modules, écrits dans le registre start/Composants.owl.
 		tabComposants est un tableau = oInstallee.ComposantsModules()
+
+		bModules est un booléen = EbModulesDuKit(options.Kit())..Occurrence > 0
+		sBaseUrl est une chaîne = EbBaseUrlDuKit(options.Kit())
 
 		sCible est une chaîne = EbJointChemin(sLancement, sDossier)
 		SI :oSysteme.FichierExiste(sCible) ALORS
@@ -50,25 +49,34 @@ PRIVÉ
 			:oEcriture.CreeDossier(sCible)
 			oInstallee.Copie(:oEcriture, EbJointChemin(sCible, "ebony"))
 			:oEcriture.EcritTexte(EbJointChemin(sCible, "ebony.conf"), EbContenuConfAvecOptions(nom, sDossier, sIdentifiant, sVersion, options))
-			:oEcriture.EcritTexte(EbJointChemin(sCible, "projet.owl"), EbAligneDeclarations(EbContenuProjetOwl(nom, sIdentifiant)))
+			:oEcriture.EcritTexte(EbJointChemin(sCible, "projet.owl"), EbTexteOwlGenere(EbContenuProjetOwl(nom, sIdentifiant)))
 			:oEcriture.EcritTexte(EbJointChemin(sCible, ".gitignore"), EbContenuGitignore())
-			:oEcriture.EcritTexte(EbJointChemin(sCible, ".env.exemple"), EbContenuEnvExemple(sDossier, options))
-			:oEcriture.EcritTexte(EbJointChemin(sCible, ".env.secrets.exemple"), EbContenuSecretsExemple(options))
+			SI bModules ALORS
+				:oEcriture.EcritTexte(EbJointChemin(sCible, ".env.exemple"), EbContenuEnvExemple(sDossier, options))
+				:oEcriture.EcritTexte(EbJointChemin(sCible, ".env.secrets.exemple"), EbContenuSecretsExemple(options))
+			FIN
 			:oEcriture.EcritTexte(EbJointChemin(sCible, "README.md"), EbContenuReadmeAvecOptions(nom, options))
 			:oEcriture.EcritTexte(EbJointChemin(sCible, "AGENTS.md"), EbContenuAgentsAvecOptions(nom, options))
-			sConfig est une chaîne = EbJointChemin(sCible, "config")
-			:oEcriture.CreeDossier(sConfig)
-			:oEcriture.EcritTexte(EbJointChemin(sConfig, "env.json"), EbContenuSchemaEnv(sDossier, options))
-			sApp  est une chaîne = EbJointChemin(sCible, "app")
-			sHttp est une chaîne = EbJointChemin(sApp, "http")
-			:oEcriture.CreeDossier(sApp)
-			:oEcriture.CreeDossier(sHttp)
-			:oEcriture.EcritTexte(EbJointChemin(sHttp, EbNomService(sIdentifiant) + ".owl"), EbAligneDeclarations(EbContenuServiceProjet(sIdentifiant)))
-			:oEcriture.EcritTexte(EbJointChemin(sApp, "Composants.owl"), EbAligneDeclarations(EbContenuComposants(sIdentifiant, tabComposants, options)))
+			SI bModules ALORS
+				sConfig est une chaîne = EbJointChemin(sCible, "config")
+				:oEcriture.CreeDossier(sConfig)
+				:oEcriture.EcritTexte(EbJointChemin(sConfig, "env.json"), EbContenuSchemaEnv(sDossier, options))
+			FIN
+			sStart est une chaîne = EbJointChemin(sCible, "start")
+			:oEcriture.CreeDossier(sStart)
+			:oEcriture.EcritTexte(EbJointChemin(sStart, EbNomService(sIdentifiant) + ".owl"), EbTexteOwlGenere(EbContenuServiceProjet(sIdentifiant, sBaseUrl, bModules)))
+			SI bModules ALORS
+				:oEcriture.EcritTexte(EbJointChemin(sStart, "Composants.owl"), EbTexteOwlGenere(EbContenuComposants(sIdentifiant, tabComposants, options)))
+			FIN
+			:oEcriture.EcritTexte(EbJointChemin(sStart, "Routes.owl"), EbTexteOwlGenere(EbContenuRoutesProjet(sIdentifiant, sBaseUrl)))
+			sTests est une chaîne = EbJointChemin(EbJointChemin(sCible, "tests"), "unitaires")
+			:oEcriture.CreeDossier(EbJointChemin(sCible, "tests"))
+			:oEcriture.CreeDossier(sTests)
+			:oEcriture.EcritTexte(EbJointChemin(sTests, "test_Routes.owl"), EbTexteOwlGenere(EbContenuTestRoutes(sIdentifiant, sBaseUrl)))
 			POUR TOUT oFichierModule DE options.FichiersModules()
 				sFichierModule est une chaîne = EbJointChemin(sCible, Remplace(oFichierModule.Chemin(), "/", "\"))
 				:oEcriture.CreeDossier(EbParentChemin(sFichierModule))
-				:oEcriture.EcritTexte(sFichierModule, EbAligneDeclarations(oFichierModule.Contenu()))
+				:oEcriture.EcritTexte(sFichierModule, EbTexteOwlGenere(oFichierModule.Contenu()))
 			FIN
 		FAIRE
 			ExceptionDéclenche(24, "Création interrompue : " + ExceptionInfo(errMessage) + ". Le dossier " + sCible + " a pu être laissé incomplet : supprimez-le, puis recommencez.")

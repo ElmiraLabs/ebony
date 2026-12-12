@@ -99,7 +99,7 @@ FIN
 
 // Le service généré : un ServiceREST sous /api, une cEbApplication démarrée et arrêtée par le cycle de vie du service, la base du projet, et /health qui rend 200 ou 503.
 PROCEDURE scenario_contenu_du_service()
-	sContenu est une chaîne = EbContenuServiceProjet("AppMaBoutique")
+	sContenu est une chaîne = EbContenuServiceProjet("AppMaBoutique", "api", Vrai)
 	dbgVérifieVrai(Position(sContenu, "ServiceMaBoutique est un ServiceREST") > 0, "déclaration du service")
 	dbgVérifieVrai(Position(sContenu, "UrlBase = [" + Caract(34) + "api" + Caract(34) + "]") > 0, "préfixe /api")
 	dbgVérifieVrai(Position(sContenu, "oApp est un cEbApplication(oLecture, oSortie, oHorloge)") > 0, "l'application, sans la base dans son constructeur")
@@ -119,9 +119,32 @@ PROCEDURE scenario_contenu_du_service()
 	dbgVérifieVrai(Position(sContenu, "Accueil est une OpérationHTTP") > 0 ET Position(sContenu, "Chemin = []") > 0, "GET /api : l'accueil, sans chemin propre")
 	dbgVérifieVrai(Position(sContenu, Caract(96) + "{" + Caract(34) + "statut" + Caract(34) + ":" + Caract(34) + "ok" + Caract(34) + "," + Caract(34) + "sante" + Caract(34) + ":" + Caract(34) + "/api/health" + Caract(34) + "}" + Caract(96)) > 0, "l'accueil rend un JSON qui désigne /api/health")
 	dbgVérifieEgalité(Position(sContenu, "Authentification"), 0, "l'accueil est public : le service n'a aucun garde")
-	dbgVérifieVrai(Position(sContenu, "cEbServiceApplication.Application().Journal().Erreur(") > 0 ET Position(sContenu, "erreur_interne") > 0, "le détail va au journal, le client reçoit un code fixe")
+	dbgVérifieVrai(Position(sContenu, "EbPorteInitialise()") > 0 ET Position(sContenu, "cEbRouteur.GereExceptionCourante(oCtx)") > 0, "les erreurs passent par le gestionnaire central du routeur (le détail va au journal par EbPorteInitialise, le client reçoit un code fixe)")
+	dbgVérifieVrai(Position(sContenu, "AppMaBoutiqueDeclareRoutes()") > 0, "le service appelle le fichier de routes du projet")
+	dbgVérifieVrai(Position(sContenu, "EbPorteInitialise()") < Position(sContenu, "AppMaBoutiqueDeclareRoutes()"), "le routeur est vidé AVANT les routes")
+	dbgVérifieVrai(Position(sContenu, "AiguilleGet est une OpérationHTTP") > 0 ET Position(sContenu, "AiguillePost est une OpérationHTTP") > 0 ET Position(sContenu, "AiguillePut est une OpérationHTTP") > 0 ET Position(sContenu, "AiguillePatch est une OpérationHTTP") > 0 ET Position(sContenu, "AiguilleDelete est une OpérationHTTP") > 0, "une opération gloutonne par méthode HTTP")
+	dbgVérifieVrai(Position(sContenu, "Chemin = [ * reste]") > 0, "le reste de l'adresse va au routeur")
 	dbgVérifieEgalité(Droite(sContenu, 1), Caract(10), "finit par un saut de ligne")
 	dbgVérifieEgalité(Position(sContenu, Caract(13)), 0, "aucun retour chariot")
+FIN
+
+// Le fichier de routes généré : une Collection et une procédure nommées d'après l'identifiant du projet, exemples en commentaires, jamais d'appel actif.
+PROCEDURE scenario_fichier_de_routes()
+	dbgVérifieEgalité(EbNomRoutes("AppMaBoutique"), "AppMaBoutiqueRoutes", "nom de la Collection")
+	dbgVérifieEgalité(EbNomDeclareRoutes("AppMaBoutique"), "AppMaBoutiqueDeclareRoutes", "nom de la procédure appelée par le service")
+	sContenu est une chaîne = EbContenuRoutesProjet("AppMaBoutique", "api")
+	dbgVérifieVrai(Position(sContenu, "AppMaBoutiqueRoutes est une CollectionDeProcédures") > 0, "la Collection")
+	dbgVérifieVrai(Position(sContenu, "PROCEDURE AppMaBoutiqueDeclareRoutes()") > 0, "la procédure")
+	dbgVérifieVrai(Position(sContenu, Caract(9) + Caract(9) + "cEbRouteur.Get(" + Caract(34) + "hello" + Caract(34) + ", (c) => c.EcritTexte(" + Caract(34) + "Bienvenue sur Ebony " + Caract(34) + " + Remplace(Remplace(fChargeTexte(" + Caract(34) + "ebony/VERSION" + Caract(34) + "), Caract(13), " + Caract(34) + Caract(34) + "), Caract(10), " + Caract(34) + Caract(34) + ")))") > 0, "la route d'exemple est active : GET /api/hello répond Bienvenue sur Ebony et la version")
+	dbgVérifieEgalité(Position(EbTexteOwlGenere(sContenu), "//"), 0, "aucun commentaire dans le fichier de routes écrit")
+	dbgVérifieEgalité(Droite(sContenu, 1), Caract(10), "finit par un saut de ligne")
+	dbgVérifieEgalité(Position(sContenu, Caract(13)), 0, "aucun retour chariot")
+FIN
+
+// Une ligne générée : tabulations, texte, accent grave pour « ~ », saut de ligne.
+PROCEDURE scenario_ligne_generee()
+	dbgVérifieEgalité(EbLigneGeneree(2, "a"), Caract(9) + Caract(9) + "a" + Caract(10), "deux tabulations")
+	dbgVérifieEgalité(EbLigneGeneree(0, "x~y"), "x" + Caract(96) + "y" + Caract(10), "le tilde devient un accent grave")
 FIN
 
 // Le README et le projet.owl d'un nom à guillemets restent bien formés.
@@ -176,7 +199,7 @@ PROCEDURE scenario_secrets_exemple_par_base()
 	oSqlite est un cEbOptionsProjet = EbTestOptionsAvecBurin("api", "sqlite", Faux, "")
 	sSqlite est une chaîne          = EbContenuSecretsExemple(oSqlite)
 	dbgVérifieEgalité(Position(sSqlite, "DB_"), 0, "SQLite : aucune variable")
-	dbgVérifieVrai(Taille(sSqlite) > 0, "SQLite : le fichier existe quand même")
+	dbgVérifieEgalité(Taille(sSqlite), 0, "SQLite : aucun secret, le fichier est vide")
 	dbgVérifieEgalité(Position(sPostgres, Caract(13)), 0, "aucun retour chariot")
 	dbgVérifieEgalité(Droite(sPostgres, 1), Caract(10), "finit par un saut de ligne")
 	dbgVérifieEgalité(Position(EbContenuEnvExemple("mon-app", oPostgres), "MOT_DE_PASSE"), 0, "aucun mot de passe dans .env.exemple")
@@ -249,7 +272,7 @@ PROCEDURE scenario_schema_env_hfsql()
 	FIN
 FIN
 
-// L'aller-retour : le schéma et les deux modèles générés, une fois copiés en .env et .env.secrets, donnent une configuration VALIDE pour chaque base (ce que « ebony env » dira juste après « ebony new »).
+// L'aller-retour : le schéma et les modèles générés, copiés en .env et .env.secrets, donnent une configuration valide pour chaque base.
 PROCEDURE scenario_schema_et_modeles_forment_une_configuration_valide()
 	POUR TOUT sBase DE["sqlite", "postgresql", "hfsql"]
 		oOptions  est un cEbOptionsProjet     = EbTestOptionsAvecBurin("api", sBase, Faux, "")
@@ -271,7 +294,7 @@ PROCEDURE scenario_schema_et_modeles_forment_une_configuration_valide()
 	dbgVérifieEgalité(oEnvPg.LitTexte("DB_NOM"), "ma-boutique", "DB_NOM = dossier")
 FIN
 
-// DB_TLS et DB_CERTIFICAT_CA : PostgreSQL seulement (SQLite n'a pas de réseau, le transport d'HFSQL est chiffré par le serveur). DB_TLS est une liste de quatre valeurs dont « verifie », le niveau strict, est le défaut.
+// DB_TLS et DB_CERTIFICAT_CA : PostgreSQL seulement ; DB_TLS est une liste de quatre valeurs dont « verifie », le défaut.
 PROCEDURE scenario_schema_tls_postgresql_seulement()
 	oPostgres est un cEbOptionsProjet = EbTestOptionsAvecBurin("api", "postgresql", Faux, "")
 	j         est un JSON             = ChaîneVersJSON(EbContenuSchemaEnv("ma-boutique", oPostgres))
@@ -316,7 +339,7 @@ PROCEDURE scenario_tls_hors_liste_refuse()
 	dbgVérifieEgalité(oEnvBon.LitTexte("DB_TLS"), "desactive", "et lu tel quel")
 FIN
 
-// Les variables déclarées par les modules (leur manifeste) s'ajoutent à celles de la base, dans le schéma, le .env.exemple, et forment encore une configuration valide ; l'original des options n'est pas modifié.
+// Les variables des manifestes s'ajoutent à celles de la base dans le schéma et le .env.exemple, et forment une configuration valide.
 PROCEDURE scenario_variables_des_modules_dans_le_schema()
 	oSans      est un cEbOptionsProjet("api", "sqlite", Faux, "")
 	tabModules est un tableau
@@ -349,19 +372,24 @@ PROCEDURE scenario_kit_slim_contenu_sans_base()
 	tabVariables est un tableau          = EbVariablesSchema("x", oSlim)
 	dbgVérifieEgalité(tabVariables..Occurrence, 0, "aucune variable de configuration")
 	dbgVérifieEgalité(Position(EbContenuEnvExemple("x", oSlim), "DB_"), 0, ".env.exemple sans DB_")
-	dbgVérifieVrai(Position(EbContenuSecretsExemple(oSlim), "kit slim") > 0, "le fichier des secrets dit pourquoi il est vide")
+	dbgVérifieEgalité(EbContenuSecretsExemple(oSlim), "", "le fichier des secrets est vide (aucun commentaire)")
 	sConf est une chaîne = EbContenuConfAvecOptions("Mon App", "mon-app", "AppMonApp", "0.1.0", oSlim)
 	dbgVérifieEgalité(Position(sConf, "base"), 0, "ebony.conf sans base")
 	dbgVérifieVrai(Position(sConf, Caract(34) + "type" + Caract(34) + ": " + Caract(34) + "api" + Caract(34)) > 0, "le type d'application reste api")
 	dbgVérifieVrai(Position(sConf, Caract(34) + "kit" + Caract(34) + ": " + Caract(34) + "slim" + Caract(34)) > 0, "le kit est noté")
-	sService est une chaîne = EbContenuServiceProjet("AppMonApp")
+	sService est une chaîne = EbContenuServiceProjet("AppMonApp", EbBaseUrlDuKit("slim"), Faux)
 	dbgVérifieEgalité(Position(sService, "oBase"), 0, "le service n'a pas de oBase")
 	dbgVérifieEgalité(Position(sService, "cEbServiceBase"), 0, "ni cEbServiceBase")
-	dbgVérifieVrai(Position(sService, "POUR TOUT oComposant DE AppMonAppComposantsDeclares()") > 0, "mais il appelle le registre, comme tout service")
-	dbgVérifieVrai(Position(sService, "oSante est un cEbSante") > 0, "/api/health compose toujours la santé des composants")
+	dbgVérifieEgalité(Position(sService, "ComposantsDeclares"), 0, "il n'appelle pas de registre : slim n'en a pas")
+	dbgVérifieVrai(Position(sService, "UrlBase = []") > 0, "routes à la racine : aucun préfixe")
+	dbgVérifieVrai(Position(sService, "cEbRouteur.PoseBase(" + Caract(34) + "/" + Caract(34) + ")") > 0, "le routeur construit ses adresses sans préfixe")
+	dbgVérifieVrai(Position(sService, "oSante est un cEbSante") > 0, "/health compose toujours la santé des composants")
 	// Le kit api, lui, garde tout (non-régression).
-	oApi est un cEbOptionsProjet = EbTestOptionsAvecBurin("api", "sqlite", Faux, "")
-	dbgVérifieEgalité(EbContenuServiceProjet("AppMonApp"), sService, "le service ne dépend plus du kit : seul le registre diffère")
+	oApi        est un cEbOptionsProjet = EbTestOptionsAvecBurin("api", "sqlite", Faux, "")
+	sServiceApi est une chaîne          = EbContenuServiceProjet("AppMonApp", EbBaseUrlDuKit("api"), Vrai)
+	dbgVérifieVrai(Position(sServiceApi, "UrlBase = [" + Caract(34) + "api" + Caract(34) + "]") > 0, "api : le préfixe est api")
+	dbgVérifieVrai(Position(sServiceApi, "POUR TOUT oComposant DE AppMonAppComposantsDeclares()") > 0, "api : le service appelle le registre")
+	dbgVérifieEgalité(Position(sServiceApi, "PoseBase"), 0, "api : le routeur garde son préfixe par défaut")
 	dbgVérifieVrai(Position(EbContenuConfAvecOptions("Mon App", "mon-app", "AppMonApp", "0.1.0", oApi), "fournisseur") > 0, "api : ebony.conf note le fournisseur")
 FIN
 

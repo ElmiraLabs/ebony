@@ -1,5 +1,4 @@
 // Tests de cEbServiceApplication : l'application unique d'un service généré, posée par Definit et lue par Application.
-// Non testé ici : le comportement sous « owl serve » (état partagé entre FinInitialisation et les requêtes), vérifié sur un vrai service lancé.
 
 gDisqueSvc  est un cEbLectureEnvFictive
 gSortieSvc  est un cEbSortieJournalFictive
@@ -43,4 +42,10 @@ PROCEDURE scenario_arrete_arrete_l_application_posee()
 	gAppSvc.Démarre()
 	cEbServiceApplication.Arrête()
 	dbgVérifieFaux(gAppSvc.EstDemarree(), "arrêtée")
+FIN
+
+// Une fois Definit appelé, l'application du service est dite définie.
+PROCEDURE scenario_apres_definit_l_application_est_definie()
+	cEbServiceApplication.Definit(gAppSvc)
+	dbgVérifieVrai(cEbServiceApplication.EstDefinie(), "définie")
 FIN

@@ -1,29 +1,28 @@
 # Glossaire
 
-Les mots d'ebony, dans l'ordre où une requête les traverse. Certains (service, route) n'ont pas le même sens en OWL et dans une application : la dernière section les sépare.
+Les mots d'Ebony. Certains (service, route) n'ont pas le même sens en OWL et dans une application : la dernière section les sépare.
 
-| Mot | Sens dans ebony |
+| Mot | Sens dans Ebony |
 |---|---|
 | **OWL** | Le langage de programmation dans lequel Ebony et les projets générés sont écrits (mots-clés français, commande `owl`). Sans rapport avec l'OWL du W3C, le Web Ontology Language des ontologies ; Ebony n'est pas affilié à l'équipe d'OWL. |
-| **Route** | Une adresse et une méthode HTTP (`GET /api/clients/12`). C'est une `OpérationHTTP` d'un contrôleur (ou d'un `ServiceREST` que vous écrivez). |
-| **Contrôleur** | La porte d'entrée HTTP d'une ressource : il déclare ses routes, **vérifie ce que le client envoie** (corps, clé) et répond en JSON. Fichier généré : `app/http/<dossier>/Controleur<Nom>.owl`. Il ne contient pas de règle métier. |
-| **Service** (métier) | Les règles de l'application (« un client inactif ne peut pas commander »). Ne sait rien du HTTP. Il appelle le repository ; le contrôleur appelle le service, jamais le repository. Fichier généré : `app/services/<dossier>/cService<Nom>.owl`, mince au départ (il passe les appels au repository) : c'est là que vous ajoutez vos règles. |
-| **Repository** | Le seul endroit qui parle à la base pour une entité : lire, ajouter, modifier, supprimer. Contrat `iRepo<Nom>`, adaptateurs `cRepo<Nom>Sql` et `cRepo<Nom>Memoire`. |
-| **Entité** | Un objet de l'application (`cClient`) : champs privés, accesseurs `Lit…`, immuable. Ne sait rien de la base ni du HTTP. |
-| **Validation** | Le contrôle de ce qu'envoie le client, fait par le **Poinçon** d'après `ressource.json`, appelé par le contrôleur (première couche). Une règle métier relève du service. |
-| **Poinçon** | Le module qui valide les corps de requête d'après `ressource.json` : voir [la description d'une ressource](ressource-json.md). |
-| **Burin** | Le module de la base de données : connexion, requêtes, repositories SQL, migrations. |
-| **Module** | Une fonctionnalité d'Ebony qu'un projet reçoit ou non (`burin`, `poincon`, `auth`, `figurant`) : voir [les modules](modules.md). |
-| **Kit** | La liste des modules d'un projet à sa création (`api`, `slim`). |
-| **Jeton** | Le secret (`eb_…`) qu'un client envoie pour accéder aux routes protégées : voir [token](token.md). |
+| **Projet** | Un dossier OWL (`projet.owl`) que désigne `ebony.conf` : voir [`ebony.conf`](ebony-conf.md). |
+| **Kit** | Le point de départ d'un projet, noté dans `ebony.conf` (`projet.kit`). `slim` : le cœur seul. |
+| **Module** | Une fonctionnalité facultative qu'`ebony add` ajoute à un projet, et que `ebony.conf` liste dans `modules`. Aucun n'est publié pour l'instant. |
+| **Bibliothèque `ebony/`** | Le code d'exécution d'Ebony, copié dans le dossier `ebony/` du projet. Ignoré par git, restauré par `ebony restore`, aligné par `ebony upgrade`. Ne la modifiez pas. |
+| **Application** | L'objet unique (`cEbApplication`) qui charge la configuration, ouvre le journal et démarre les composants. Le service le crée au démarrage. |
+| **Composant** | Un élément qu'un module ajoute à l'application et qui s'ouvre au démarrage et se ferme à l'arrêt. Un projet neuf n'en a aucun. |
+| **Route** | Une adresse et une méthode HTTP (`GET /`). Les routes d'un projet neuf se déclarent dans `start/Routes.owl`. |
+| **Routeur** | Ce qui associe une requête à la route qui la traite (`cEbRouteur`). |
+| **Contexte** | L'objet que reçoit une route et par lequel elle lit la requête et écrit la réponse (`cEbContexte`). |
+| **Schéma de configuration** | `config/env.json` : la liste des variables, avec leur type : voir [Configuration](configuration.md). |
+| **Santé** | La route `GET /api/health`, qui répond 200 tant que l'application tourne et 503 sinon. |
 
-## Service OWL et service métier : deux choses
+## Service OWL et service d'une application : deux choses
 
-- Un **`ServiceREST`** est un type d'OWL : un fichier qui déclare des routes et que `owl serve` monte. Un **contrôleur** d'ebony *est* un `ServiceREST`, d'où le `ControleurClient est un ServiceREST` des fichiers générés.
-- Un **service métier** est une classe ordinaire (`cServiceClient`) : ce n'est pas un `ServiceREST`.
+Un **`ServiceREST`** est un type d'OWL : un fichier qui déclare des routes et que `owl serve` monte. Le fichier `start/Service<Nom>.owl` d'un projet en est un : c'est lui qui démarre l'application, monte le routeur d'Ebony et répond à `/api/health`.
 
-Quand ce guide dit « le service » seul, c'est le service métier ; le `ServiceREST` est « le service OWL ».
+Quand un guide dit « le service » seul, il parle de ce `ServiceREST` ; on dit « le service OWL » quand il faut le distinguer d'une classe de votre application.
 
-## Route et contrôleur
+## Route d'OWL et route d'Ebony
 
-`make resource` écrit un **contrôleur**, qui regroupe les routes d'une ressource avec le code qui les traite (comme un contrôleur Symfony avec ses attributs de route).
+Une `OpérationHTTP` est la façon native d'OWL de déclarer une route dans un `ServiceREST`. Le routeur d'Ebony déclare les siennes dans `start/Routes.owl` ; le service d'un projet créé par `ebony new` passe à ce routeur les requêtes qu'il reçoit (ses opérations `AiguilleGet`, `AiguillePost`…). Le guide [Adopter Ebony](adopter-un-projet.md) montre un service qui n'utilise que des `OpérationHTTP`.

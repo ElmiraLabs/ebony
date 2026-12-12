@@ -3,7 +3,7 @@ EbContratsHttp est une CollectionDeProcédures
 
 	// Envoi d'une requête HTTP. Adaptateurs : cEbClientHttpReel (HTTPEnvoie d'OWL), cEbClientHttpFictif (tests, sans réseau).
 	iEbClientHttp est une Interface
-		// Envoie la requête et rend la réponse. NE LÈVE PAS quand le service ne répond pas (OWL non plus) : la réponse a alors le statut 0 et la cause dans sa Raison.
+		// Envoie la requête. Ne lève pas si le service ne répond pas : le statut est 0 et la Raison porte la cause.
 		PROCEDURE PUBLIQUE Envoie(demande est un cEbDemandeHttp) : cEbReponseHttp
 	FIN
 FIN

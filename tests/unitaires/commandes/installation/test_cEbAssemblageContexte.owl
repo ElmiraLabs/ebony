@@ -1,0 +1,163 @@
+// Tests de cEbAssemblageContexte : l'assemblage du contexte de requête (base du cœur + méthodes des modules), sur du texte, sans disque.
+
+// cEbAssemblageContexte a des méthodes d'instance : ces aides l'instancient.
+PROCEDURE EbTestAssemble(sBase est une chaîne, tabFragments est un tableau) : chaîne
+	oAssemblage est un cEbAssemblageContexte
+	RENVOYER oAssemblage.Assemble(sBase, tabFragments)
+FIN
+
+PROCEDURE EbTestMarqueur() : chaîne
+	oAssemblage est un cEbAssemblageContexte
+	RENVOYER oAssemblage.Marqueur()
+FIN
+
+PROCEDURE EbTestNomsDeclares(sTexte est une chaîne) : tableau de chaînes
+	oAssemblage est un cEbAssemblageContexte
+	RENVOYER oAssemblage.NomsDeclares(sTexte)
+FIN
+
+PROCEDURE EbTestReplie(sNom est une chaîne) : chaîne
+	oAssemblage est un cEbAssemblageContexte
+	RENVOYER oAssemblage.Replie(sNom)
+FIN
+// Une base minimale : une méthode du cœur (avec un accent) puis le marqueur, avant le FIN de la classe.
+PROCEDURE EbTestBaseContexte(sFin est une chaîne) : chaîne
+	sBase est une chaîne = "cEbEssai est une Classe" + sFin
+	sBase += Caract(9) + "PROCEDURE PUBLIQUE Arrête(nCode est un entier)" + sFin
+	sBase += Caract(9) + "FIN" + sFin
+	sBase += sFin
+	sBase += Caract(9) + EbTestMarqueur() + sFin
+	sBase += "FIN" + sFin
+	RENVOYER sBase
+FIN
+
+PROCEDURE EbTestFragment(sModule est une chaîne, sNom est une chaîne, sRetour est une chaîne, sLigne est une chaîne) : cEbFragmentContexte
+	tabDeps   est un tableau de chaînes
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, sLigne)
+	oFragment est un cEbFragmentContexte(sModule, sNom, "nA est un entier", sRetour, tabDeps, tabLignes)
+	RENVOYER oFragment
+FIN
+
+PROCEDURE EbTestContientAssemblage(sTexte est une chaîne, sMorceau est une chaîne) : booléen
+	RENVOYER Taille(Remplace(sTexte, sMorceau, "")) < Taille(sTexte)
+FIN
+
+// Lance l'assemblage et rend « code » si elle lève, ou « » si elle réussit.
+PROCEDURE EbTestRefusAssemblage(sBase est une chaîne, tabFragments est un tableau) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		sTexte est une chaîne = EbTestAssemble(sBase, tabFragments)
+	FAIRE
+		sRes = ExceptionInfo(errCode)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Sans fragment, la base est rendue INTACTE, même sans marqueur : un projet sans module qui ajoute au contexte garde le fichier du cœur.
+PROCEDURE scenario_sans_fragment_la_base_est_intacte()
+	tabVide est un tableau
+	sBase   est une chaîne = EbTestBaseContexte(Caract(10))
+	dbgVérifieEgalité(EbTestAssemble(sBase, tabVide) = sBase, Vrai, "identique octet pour octet")
+	dbgVérifieEgalité(EbTestAssemble("sans marqueur", tabVide), "sans marqueur", "même sans marqueur")
+FIN
+
+// Une méthode s'insère juste après la ligne du marqueur, avant le FIN de la classe, avec son en-tête et son corps indenté (aucun commentaire : un fichier généré n'en porte pas).
+PROCEDURE scenario_une_methode_apres_le_marqueur()
+	tabFragments est un tableau
+	TableauAjoute(tabFragments, EbTestFragment("poincon", "Valide", "Structure", "RENVOYER 1"))
+	sRes est une chaîne = EbTestAssemble(EbTestBaseContexte(Caract(10)), tabFragments)
+	dbgVérifieEgalité(Position(sRes, "PROCEDURE PUBLIQUE Valide(") > Position(sRes, EbTestMarqueur()), Vrai, "après le marqueur")
+	dbgVérifieEgalité(EbTestContientAssemblage(sRes, "// poincon"), Faux, "pas de commentaire d'origine")
+	dbgVérifieEgalité(EbTestContientAssemblage(sRes, Caract(9) + "PROCEDURE PUBLIQUE Valide(nA est un entier) : Structure" + Caract(10)), Vrai, "l'en-tête, avec le type rendu")
+	dbgVérifieEgalité(EbTestContientAssemblage(sRes, Caract(9) + Caract(9) + "RENVOYER 1" + Caract(10)), Vrai, "le corps, indenté de deux niveaux")
+	dbgVérifieEgalité(Droite(sRes, 4), "FIN" + Caract(10), "le FIN de la classe reste le dernier")
+	dbgVérifieEgalité(Gauche(sRes, 23), "cEbEssai est une Classe", "le début est inchangé")
+FIN
+
+// Une méthode qui ne rend rien n'a pas de « : type » ; plusieurs méthodes gardent l'ordre reçu.
+PROCEDURE scenario_sans_type_rendu_et_ordre()
+	tabFragments est un tableau
+	TableauAjoute(tabFragments, EbTestFragment("auth", "Identite", "", "RENVOYER"))
+	TableauAjoute(tabFragments, EbTestFragment("poincon", "Valide", "Structure", "RENVOYER 1"))
+	sRes est une chaîne = EbTestAssemble(EbTestBaseContexte(Caract(10)), tabFragments)
+	dbgVérifieEgalité(EbTestContientAssemblage(sRes, "PROCEDURE PUBLIQUE Identite(nA est un entier)" + Caract(10)), Vrai, "pas de type rendu : pas de deux-points")
+	dbgVérifieEgalité(Position(sRes, "Identite") < Position(sRes, "Valide"), Vrai, "l'ordre reçu est gardé")
+FIN
+
+// Une base en CRLF reste en CRLF : aucun LF seul n'entre dans le texte assemblé.
+PROCEDURE scenario_base_en_crlf_reste_en_crlf()
+	tabFragments est un tableau
+	TableauAjoute(tabFragments, EbTestFragment("poincon", "Valide", "Structure", "RENVOYER 1"))
+	sRes est une chaîne = EbTestAssemble(EbTestBaseContexte(Caract(13) + Caract(10)), tabFragments)
+	dbgVérifieEgalité(Taille(Remplace(sRes, Caract(13) + Caract(10), "")) = Taille(Remplace(Remplace(sRes, Caract(13), ""), Caract(10), "")), Vrai, "chaque LF est précédé d'un CR")
+	dbgVérifieEgalité(EbTestContientAssemblage(sRes, "Valide(nA est un entier) : Structure" + Caract(13) + Caract(10)), Vrai, "la méthode est là, en CRLF")
+FIN
+
+// Une base sans marqueur, avec des fragments : 22 (bibliothèque abîmée ou trop ancienne).
+PROCEDURE scenario_marqueur_absent_leve_22()
+	tabFragments est un tableau
+	TableauAjoute(tabFragments, EbTestFragment("poincon", "Valide", "Structure", "RENVOYER 1"))
+	dbgVérifieEgalité(EbTestRefusAssemblage("cEbEssai est une Classe" + Caract(10) + "FIN" + Caract(10), tabFragments), 22, "marqueur absent : 22")
+FIN
+
+// Un nom déjà pris par la base (sans tenir compte de la casse ni des accents) ou par un autre module : 28, et le message nomme les deux.
+PROCEDURE scenario_conflit_de_nom_leve_28()
+	tabContreBase est un tableau
+	TableauAjoute(tabContreBase, EbTestFragment("poincon", "Arrete", "", "RENVOYER"))
+	dbgVérifieEgalité(EbTestRefusAssemblage(EbTestBaseContexte(Caract(10)), tabContreBase), 28, "« Arrete » contre « Arrête » du cœur : 28")
+	tabEntreModules est un tableau
+	TableauAjoute(tabEntreModules, EbTestFragment("poincon", "Valide", "", "RENVOYER"))
+	TableauAjoute(tabEntreModules, EbTestFragment("auth", "VALIDE", "", "RENVOYER"))
+	dbgVérifieEgalité(EbTestRefusAssemblage(EbTestBaseContexte(Caract(10)), tabEntreModules), 28, "même nom dans deux modules, à la casse près : 28")
+	sMessage est une chaîne = ""
+	QUAND EXCEPTION DANS
+		sRendu est une chaîne = EbTestAssemble(EbTestBaseContexte(Caract(10)), tabEntreModules)
+	FAIRE
+		sMessage = ExceptionInfo(errMessage)
+	FIN
+	dbgVérifieEgalité(EbTestContientAssemblage(sMessage, "auth") ET EbTestContientAssemblage(sMessage, "poincon"), Vrai, "le message nomme les deux modules")
+FIN
+
+// Les noms déclarés : les modificateurs précèdent le nom, la casse et l'indentation ne comptent pas, un commentaire n'est pas une méthode.
+PROCEDURE scenario_noms_declares()
+	sTexte est une chaîne = "// PROCEDURE Commentaire()" + Caract(10)
+	sTexte += Caract(9) + "PROCEDURE PUBLIQUE GLOBALE Prepare()" + Caract(13) + Caract(10)
+	sTexte += Caract(9) + "procedure Constructeur(a est un entier)" + Caract(10)
+	sTexte += "   x est un entier" + Caract(10)
+	tabNoms est un tableau de chaînes = EbTestNomsDeclares(sTexte)
+	dbgVérifieEgalité(tabNoms..Occurrence, 2, "deux méthodes")
+	dbgVérifieEgalité(tabNoms[1], "Prepare", "le nom après les modificateurs")
+	dbgVérifieEgalité(tabNoms[2], "Constructeur", "casse du mot PROCEDURE ignorée")
+FIN
+
+// Replie : sans accent, sans majuscule.
+PROCEDURE scenario_replie()
+	dbgVérifieEgalité(EbTestReplie("Arrête"), "arrete", "accent et casse")
+	dbgVérifieEgalité(EbTestReplie("LitÉcole"), "litecole", "majuscule accentuée")
+FIN
+
+// Le corps généré est aligné comme « owl fmt » : deux déclarations consécutives ont leur « est un » dans la même colonne.
+PROCEDURE scenario_le_corps_est_aligne()
+	tabDeps   est un tableau de chaînes
+	tabLignes est un tableau de chaînes
+	TableauAjoute(tabLignes, "nA est un entier = 1")
+	TableauAjoute(tabLignes, "nLongueur est un entier = 2")
+	TableauAjoute(tabLignes, "RENVOYER nA")
+	tabFragments est un tableau
+	oFragment    est un cEbFragmentContexte("essai", "Aligne", "", "entier", tabDeps, tabLignes)
+	TableauAjoute(tabFragments, oFragment)
+	sRes         est une chaîne = EbTestAssemble(EbTestBaseContexte(Caract(10)), tabFragments)
+	nColonneA    est un entier  = 0
+	nColonneLong est un entier  = 0
+	POUR TOUT sLigne DE ChaîneDécoupe(sRes, Caract(10))
+		SI Position(sLigne, "nA ") > 0 ET Position(sLigne, "RENVOYER") = 0 ALORS
+			nColonneA = Position(sLigne, "est un")
+		FIN
+		SI Position(sLigne, "nLongueur ") > 0 ALORS
+			nColonneLong = Position(sLigne, "est un")
+		FIN
+	FIN
+	dbgVérifieEgalité(nColonneA > 0, Vrai, "la première déclaration est trouvée")
+	dbgVérifieEgalité(nColonneA, nColonneLong, "« est un » est dans la même colonne")
+FIN

@@ -16,8 +16,7 @@ EbLigneCommande est une CollectionDeProcédures
 		RENVOYER ""
 	FIN
 
-	// Tous les arguments qui suivent la commande, options comprises (« --base », sa valeur…), un par élément ; EbAnalyseArgumentsNew les trie
-	// et réunit les mots du nom avec des espaces : « ebony new Café de la Gare » et « ebony new "Café de la Gare" » donnent le même nom.
+	// Tous les arguments qui suivent la commande, options comprises, un par élément.
 	PROCEDURE EbListeArgumentsApres(sCommande est une chaîne) : tableau de chaînes
 		tabArgs est un tableau de chaînes
 		bTrouve est un booléen            = Faux

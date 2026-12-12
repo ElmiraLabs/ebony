@@ -1,0 +1,28 @@
+// Tests des fonctions pures de « ebony make » du cœur : quelle sous-commande est demandée, et la phrase qui liste celles qui existent.
+
+// Cas normal : la sous-commande est le premier argument, les options viennent après.
+PROCEDURE scenario_make_coeur_sous_commande_en_premier()
+	tabArgs est un tableau de chaînes = ["resource", "Client", "--champs", "id:entier*,nom:texte"]
+	dbgVérifieEgalité(EbSousCommandeDemandee(tabArgs), "resource", "le premier argument")
+FIN
+
+// Les options du lanceur ou de la commande placées avant la sous-commande sont ignorées (un tiret ou une barre oblique en tête, comme pour les autres commandes).
+PROCEDURE scenario_make_coeur_options_avant_ignorees()
+	tabArgs est un tableau de chaînes = ["--json", "-owl=1.11.0", "/x", "migration", "CreeClients"]
+	dbgVérifieEgalité(EbSousCommandeDemandee(tabArgs), "migration", "la première qui n'est pas une option")
+FIN
+
+// Sans argument, ou avec seulement des options : aucune sous-commande demandée.
+PROCEDURE scenario_make_coeur_aucune_sous_commande()
+	tabVide est un tableau de chaînes
+	dbgVérifieEgalité(EbSousCommandeDemandee(tabVide), "", "aucun argument")
+	tabOptions est un tableau de chaînes = ["--json", "--dry-run"]
+	dbgVérifieEgalité(EbSousCommandeDemandee(tabOptions), "", "que des options")
+FIN
+
+// La phrase liste les sous-commandes avec « , » ; sans module elle dit qu'aucune n'existe.
+PROCEDURE scenario_make_coeur_phrase_des_sous_commandes()
+	dbgVérifieEgalité(EbPhraseSousCommandesMake("resource|migration|seeder"), "Sous-commandes de « make » : resource, migration, seeder.", "plusieurs sous-commandes")
+	dbgVérifieEgalité(EbPhraseSousCommandesMake("controller"), "Sous-commandes de « make » : controller.", "une seule")
+	dbgVérifieVrai(Position(EbPhraseSousCommandesMake(""), "Aucun module") > 0, "aucune sous-commande : la phrase le dit")
+FIN

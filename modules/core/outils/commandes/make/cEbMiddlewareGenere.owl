@@ -1,0 +1,35 @@
+// Ce que « ebony make middleware » a fait (ou ferait avec --dry-run) : le fichier, sa Collection et sa procédure. Valeur immuable.
+cEbMiddlewareGenere est une Classe
+PRIVÉ
+	sChemin     est une chaîne = ""
+	sCollection est une chaîne = ""
+	sProcedure  est une chaîne = ""
+	bSimulation est un booléen = Faux
+
+	PROCEDURE Constructeur(leChemin est une chaîne, LaCollection est une chaîne, LaProcedure est une chaîne, enSimulation est un booléen)
+		:sChemin = leChemin
+		:sCollection = LaCollection
+		:sProcedure = LaProcedure
+		:bSimulation = enSimulation
+	FIN
+
+	// Le fichier du middleware, relatif au projet.
+	PROCEDURE PUBLIQUE Chemin() : chaîne
+		RENVOYER :sChemin
+	FIN
+
+	// Le nom de la Collection (AppBoutiqueMiddlewareJournal).
+	PROCEDURE PUBLIQUE LaCollection() : chaîne
+		RENVOYER :sCollection
+	FIN
+
+	// Le nom de la procédure (AppBoutiquePasseJournal).
+	PROCEDURE PUBLIQUE LaProcedure() : chaîne
+		RENVOYER :sProcedure
+	FIN
+
+	// Vrai si rien n'a été écrit (--dry-run).
+	PROCEDURE PUBLIQUE Simulation() : booléen
+		RENVOYER :bSimulation
+	FIN
+FIN

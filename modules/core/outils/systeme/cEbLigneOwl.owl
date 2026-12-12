@@ -1,6 +1,5 @@
-// Une ligne de code OWL analysée pour l'alignement en colonnes que fait le formateur d'OWL 1.7.0 (voir EbFormatOwl).
-// Nature : 0 = ligne laissée telle quelle, 1 = déclaration « x est un … », 2 = affectation ou propriété « x = … ».
-// Objet valeur immuable, rempli par le constructeur.
+// Une ligne de code OWL analysée pour l'alignement en colonnes (voir EbFormatOwl). Valeur immuable.
+// Nature : 0 = laissée telle quelle, 1 = déclaration « x est un … », 2 = affectation « x = … ».
 cEbLigneOwl est une Classe
 PRIVÉ
 	sOriginale   est une chaîne = ""
@@ -40,7 +39,7 @@ PRIVÉ
 		RENVOYER :sNom
 	FIN
 
-	// Pour une déclaration : « est un entier », « est une chaîne », « est un cEbX(oY) » (sans la valeur). Vide pour une affectation.
+	// Pour une déclaration, la partie « est un … » sans la valeur. Vide pour une affectation.
 	PROCEDURE PUBLIQUE Declaration() : chaîne
 		RENVOYER :sDeclaration
 	FIN

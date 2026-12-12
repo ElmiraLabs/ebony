@@ -1,0 +1,27 @@
+// Double de test : un contrôleur de ressource qui note l'action appelée (et l'adresse reçue) puis répond « action:id ».
+cEbTestControleurHttp est une Classe implemente iEbControleur
+	PROCEDURE PUBLIQUE Index(oC est un cEbContexte)
+		EbTestNote("Index;")
+		oC.EcritTexte("index")
+	FIN
+
+	PROCEDURE PUBLIQUE Montre(oC est un cEbContexte)
+		EbTestNote("Montre;")
+		oC.EcritTexte("montre:" + oC.LitParam("id"))
+	FIN
+
+	PROCEDURE PUBLIQUE Cree(oC est un cEbContexte)
+		EbTestNote("Cree;")
+		oC.Statut(201).EcritTexte("cree")
+	FIN
+
+	PROCEDURE PUBLIQUE Met(oC est un cEbContexte)
+		EbTestNote("Met;")
+		oC.EcritTexte("met:" + oC.LitParam("id"))
+	FIN
+
+	PROCEDURE PUBLIQUE Efface(oC est un cEbContexte)
+		EbTestNote("Efface;")
+		oC.Statut(204).EcritTexte("")
+	FIN
+FIN

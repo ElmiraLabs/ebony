@@ -1,0 +1,189 @@
+// Tests de cEbInscriptionPath avec un faux registre en mémoire.
+
+// La base où ebony est installé.
+PROCEDURE EbTestPathBase() : chaîne
+	RENVOYER "C:\Progs\ebony"
+FIN
+
+// Un faux registre dont la variable « Path » existe, avec ce texte et ce genre.
+PROCEDURE EbTestPathAvec(sValeur est une chaîne, sGenre est une chaîne) : cEbVariablesUtilisateurFictif
+	oVariables est un cEbVariablesUtilisateurFictif
+	oVariables.Pose("Path", sValeur, sGenre)
+	RENVOYER oVariables
+FIN
+
+// Variable absente : elle est créée avec le seul dossier, comme un texte simple.
+PROCEDURE scenario_path_variable_absente_creee_avec_le_seul_dossier()
+	oVariables   est un cEbVariablesUtilisateurFictif
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                = oInscription.Ajoute("C:\Progs\ebony\0.1.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\Progs\ebony\0.1.0\bin", "la variable contient exactement le dossier")
+	dbgVérifieEgalité(oVariables.Genre("Path"), "simple", "écrite comme un texte simple")
+	dbgVérifieVrai(Position(sDit, "PATH utilisateur mis à jour : ajouté C:\Progs\ebony\0.1.0\bin") > 0, "dit ce qui a été fait : " + sDit)
+	dbgVérifieVrai(Position(sDit, "nouveau terminal") > 0, "dit d'ouvrir un nouveau terminal : " + sDit)
+FIN
+
+// Une barre « / » dans le dossier donné est écrite avec « \ » dans le PATH.
+PROCEDURE scenario_path_barres_obliques_ecrites_en_barres_inverses()
+	oVariables   est un cEbVariablesUtilisateurFictif
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	oInscription.Ajoute("C:/Progs/ebony/0.1.0/bin", "C:/Progs/ebony")
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\Progs\ebony\0.1.0\bin", "le PATH de Windows utilise des barres inverses")
+FIN
+
+// Deuxième appel identique : rien n'est réécrit, et le message dit que le dossier est déjà là.
+PROCEDURE scenario_path_ajout_deux_fois_idempotent()
+	oVariables   est un cEbVariablesUtilisateurFictif
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	oInscription.Ajoute("C:\Progs\ebony\0.1.0\bin", EbTestPathBase())
+	sDit est une chaîne = oInscription.Ajoute("C:\Progs\ebony\0.1.0\bin", EbTestPathBase())
+	dbgVérifieVrai(Position(sDit, "déjà dans le PATH") > 0, "dit que le dossier est déjà là : " + sDit)
+	dbgVérifieEgalité(oVariables.NbEcritures(), 1, "une seule écriture")
+FIN
+
+// Une autre version d'ebony est retirée (même en majuscules) ; le reste du PATH est conservé dans son ordre.
+PROCEDURE scenario_path_autre_version_retiree_le_reste_conserve()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;%USERPROFILE%\bin;C:\PROGS\EBONY\0.1.0\BIN;C:\Progs\ebony-autre\bin;C:\Progs\ebony\0.3.0\outils;C:\Z", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                                                                                                = oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A;%USERPROFILE%\bin;C:\Progs\ebony-autre\bin;C:\Progs\ebony\0.3.0\outils;C:\Z;C:\Progs\ebony\0.2.0\bin", "0.1.0 retiré, le reste conservé, 0.2.0 en dernier")
+	dbgVérifieVrai(Position(sDit, "retiré (autre version d'ebony) : C:\PROGS\EBONY\0.1.0\BIN") > 0, "annonce le retrait de l'ancienne version : " + sDit)
+FIN
+
+// Avec ebony.exe, l'entrée est le dossier de la version (sans \bin) ; un autre sous-dossier de la base reste.
+PROCEDURE scenario_path_dossier_de_version_sans_bin_reconnu()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;C:\Progs\ebony\0.1.0;C:\Progs\ebony\notes;C:\Progs\ebony\0.3.0\outils;C:\Z", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                                                                      = oInscription.Ajoute("C:\Progs\ebony\0.2.0", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A;C:\Progs\ebony\notes;C:\Progs\ebony\0.3.0\outils;C:\Z;C:\Progs\ebony\0.2.0", "0.1.0 retirée, notes et outils conservés, 0.2.0 en dernier")
+	dbgVérifieVrai(Position(sDit, "retiré (autre version d'ebony) : C:\Progs\ebony\0.1.0") > 0, "annonce le retrait : " + sDit)
+FIN
+
+// Le retrait d'ebony retire aussi les dossiers de version sans \bin.
+PROCEDURE scenario_path_retrait_des_dossiers_de_version_sans_bin()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;C:\Progs\ebony\0.1.0;C:\Progs\ebony\0.2.0\bin;C:\Progs\ebony\notes;C:\Z", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	oInscription.Retire(EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A;C:\Progs\ebony\notes;C:\Z", "les deux formes retirées, notes conservé")
+FIN
+
+// Le dossier est déjà là mais écrit autrement (majuscules, barre finale, doublon) : reconnu et dédoublonné, à la place de la première occurrence.
+PROCEDURE scenario_path_entree_ecrite_autrement_reconnue_et_dedoublonnee()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;C:\PROGS\EBONY\0.2.0\BIN\;C:\Z;C:\Progs\ebony\0.2.0\bin", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A;C:\PROGS\EBONY\0.2.0\BIN\;C:\Z", "une seule entrée 0.2.0 reste, à sa place d'origine")
+FIN
+
+// Le retrait enlève toutes les entrées d'ebony de la base, même orphelines ou en majuscules ; le reste reste.
+PROCEDURE scenario_path_retrait_de_toutes_les_entrees_d_ebony()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;%USERPROFILE%\bin;C:\Progs\ebony\0.1.0\bin;C:\Progs\ebony-autre\bin;C:\PROGS\EBONY\0.9.9\BIN;C:\Progs\ebony\0.3.0\outils;C:\Progs\ebony\0.2.0\bin;C:\Z", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                                                                                                                                                  = oInscription.Retire(EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A;%USERPROFILE%\bin;C:\Progs\ebony-autre\bin;C:\Progs\ebony\0.3.0\outils;C:\Z", "les trois entrées d'ebony retirées, le reste conservé")
+	dbgVérifieVrai(Position(sDit, "ebony retiré") > 0, "annonce le retrait : " + sDit)
+	dbgVérifieVrai(Position(sDit, "nouveau terminal") > 0, "dit d'ouvrir un nouveau terminal : " + sDit)
+FIN
+
+// Retrait deux fois : la deuxième ne trouve rien et n'écrit rien.
+PROCEDURE scenario_path_retrait_deux_fois_idempotent()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A;C:\Progs\ebony\0.1.0\bin", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	oInscription.Retire(EbTestPathBase())
+	sDit est une chaîne = oInscription.Retire(EbTestPathBase())
+	dbgVérifieVrai(Position(sDit, "Aucune entrée d'ebony") > 0, "dit qu'il n'y a rien à retirer : " + sDit)
+	dbgVérifieEgalité(oVariables.NbEcritures(), 1, "une seule écriture")
+FIN
+
+// Retrait sur une variable absente : rien n'est créé.
+PROCEDURE scenario_path_retrait_variable_absente_ne_cree_rien()
+	oVariables   est un cEbVariablesUtilisateurFictif
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                = oInscription.Retire(EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Genre("Path"), "absente", "la variable n'a pas été créée")
+	dbgVérifieVrai(Position(sDit, "rien à retirer") > 0, "dit qu'il n'y a rien à retirer : " + sDit)
+FIN
+
+// Un PATH « extensible » (avec des %VARIABLES%) n'est pas réécrit : le message dit quoi faire à la main.
+PROCEDURE scenario_path_extensible_non_ecrit_dit_quoi_faire_a_la_main()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("%USERPROFILE%\bin;C:\A", "extensible")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                 = oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+	dbgVérifieEgalité(oVariables.Lit("Path"), "%USERPROFILE%\bin;C:\A", "la valeur est intacte")
+	dbgVérifieEgalité(oVariables.Genre("Path"), "extensible", "le genre est intact")
+	dbgVérifieVrai(Position(sDit, "n'a PAS été modifié") > 0, "dit que le PATH n'a pas été modifié : " + sDit)
+	dbgVérifieVrai(Position(sDit, "à la main") > 0, "dit de le faire à la main : " + sDit)
+	dbgVérifieVrai(Position(sDit, "C:\Progs\ebony\0.2.0\bin") > 0, "donne le dossier à ajouter : " + sDit)
+FIN
+
+// Un PATH « extensible » qui contient déjà le dossier : rien à écrire, donc pas de refus ni de consigne.
+PROCEDURE scenario_path_extensible_deja_a_jour_pas_de_refus()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("%USERPROFILE%\bin;C:\Progs\ebony\0.2.0\bin", "extensible")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                                     = oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieVrai(Position(sDit, "déjà dans le PATH") > 0, "dit que c'est déjà fait : " + sDit)
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+FIN
+
+// Retrait dans un PATH « extensible » : rien n'est écrit, le message liste les entrées à retirer à la main.
+PROCEDURE scenario_path_retrait_extensible_liste_les_entrees_a_retirer()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("%USERPROFILE%\bin;C:\Progs\ebony\0.1.0\bin;C:\A", "extensible")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                                                          = oInscription.Retire(EbTestPathBase())
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+	dbgVérifieVrai(Position(sDit, "Retirez ces entrées à la main") > 0, "dit de les retirer à la main : " + sDit)
+	dbgVérifieVrai(Position(sDit, "C:\Progs\ebony\0.1.0\bin") > 0, "liste l'entrée à retirer : " + sDit)
+FIN
+
+// Un PATH qui contient un accent n'est pas réécrit : RegistreEcrit abîme les accents.
+PROCEDURE scenario_path_avec_accent_non_ecrit()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\Users\Hélène\bin;C:\A", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                                               = oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+	dbgVérifieVrai(Position(sDit, "accents") > 0, "dit pourquoi : " + sDit)
+FIN
+
+// Un dossier d'ebony qui contient un accent n'est pas inscrit non plus.
+PROCEDURE scenario_path_dossier_accentue_non_ecrit()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                           = oInscription.Ajoute("C:\Users\Hélène\ebony\0.2.0\bin", "C:\Users\Hélène\ebony")
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+	dbgVérifieVrai(Position(sDit, "accents") > 0, "dit pourquoi : " + sDit)
+FIN
+
+// Une variable qui n'est pas un texte : jamais écrite.
+PROCEDURE scenario_path_variable_d_un_autre_genre_non_ecrite()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("42", "autre")
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sDit         est une chaîne                                                        = oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.NbEcritures(), 0, "rien n'est écrit")
+	dbgVérifieVrai(Position(sDit, "n'est pas un texte simple") > 0, "dit pourquoi : " + sDit)
+FIN
+
+// Le registre refuse d'écrire : exception 61 qui reprend la cause.
+PROCEDURE scenario_path_ecriture_refusee_leve_61()
+	oVariables est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\A", "simple")
+	oVariables.PanneEcriture()
+	oInscription est un cEbInscriptionPath(oVariables, "Path")
+	sRes         est une chaîne                                = ""
+	QUAND EXCEPTION DANS
+		oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	dbgVérifieEgalité(Gauche(sRes, 3), "61|", "code 61")
+	dbgVérifieVrai(Position(sRes, "accès refusé") > 0, "reprend la cause : " + sRes)
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\A", "la valeur est intacte")
+FIN
+
+// Seule la variable choisie est modifiée, jamais « Path » par défaut.
+PROCEDURE scenario_path_la_variable_choisie_est_celle_modifiee()
+	oVariables   est un cEbVariablesUtilisateurFictif <- EbTestPathAvec("C:\VRAI", "simple")
+	oInscription est un cEbInscriptionPath(oVariables, "EBONY_TEST_PATH")
+	oInscription.Ajoute("C:\Progs\ebony\0.2.0\bin", EbTestPathBase())
+	dbgVérifieEgalité(oVariables.Lit("Path"), "C:\VRAI", "le vrai PATH n'est pas touché")
+	dbgVérifieEgalité(oVariables.Lit("EBONY_TEST_PATH"), "C:\Progs\ebony\0.2.0\bin", "la variable de test est écrite")
+FIN

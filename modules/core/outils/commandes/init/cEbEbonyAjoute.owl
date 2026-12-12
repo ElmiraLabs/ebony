@@ -1,4 +1,4 @@
-// Résultat de « ebony init » : ce qui a été ajouté à un projet OWL existant. Objet valeur immuable, rempli par le constructeur.
+// Résultat de « ebony init » : ce qui a été ajouté à un projet OWL existant. Valeur immuable.
 cEbEbonyAjoute est une Classe
 PRIVÉ
 	sNom         est une chaîne            = ""
@@ -15,7 +15,7 @@ PRIVÉ
 		:sDossier = Dossier
 		:sIdentifiant = Identifiant
 		:sChemin = Chemin
-		:oOptions = Options
+		:oOptions <- Options
 		POUR TOUT sCree DE Crees
 			TableauAjoute(:tabCrees, sCree)
 		FIN
@@ -37,7 +37,7 @@ PRIVÉ
 		RENVOYER :sDossier
 	FIN
 
-	// L'identifiant OWL du projet : celui du bloc « est un Projet » de projet.owl, ou « App… » déduit du dossier s'il n'y en a pas.
+	// L'identifiant OWL du projet : celui de projet.owl, ou « App… » déduit du dossier.
 	PROCEDURE PUBLIQUE Identifiant() : chaîne
 		RENVOYER :sIdentifiant
 	FIN

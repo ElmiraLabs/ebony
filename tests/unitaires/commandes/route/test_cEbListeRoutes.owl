@@ -1,0 +1,135 @@
+// Tests de cEbListeRoutes (« ebony route list ») avec un faux disque et un faux lanceur : le script écrit une seule fois, la liste lue, et les cinq refus (codes 30, 31, 62, 63 et 64).
+
+// Un disque où l'utilisateur est dans le projet ebony C:\Projets\mon-app, dont l'identifiant est AppMonApp.
+PROCEDURE EbTestDisqueRoutes(sConf est une chaîne) : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
+	oDisque.CreeDossier("C:\Projets\mon-app")
+	oDisque.AjouteFichier("C:\Projets\mon-app\ebony.conf", sConf)
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestConfRoutes() : chaîne
+	RENVOYER `{"projet":{"identifiant":"AppMonApp"}}`
+FIN
+
+// Un faux lanceur où owl existe et répond avec ces routes entre les marqueurs.
+PROCEDURE EbTestLanceurRoutes(sRoutes est une chaîne) : cEbProgrammesFictifs
+	oLanceur est un cEbProgrammesFictifs
+	oLanceur.AjouteProgramme("owl", "C:\owl\owl.exe")
+	oLanceur.DefinitResultat(0, "mon-app : projet créé par ebony" + Caract(10) + EbMarqueurRoutesDebut() + Caract(10) + sRoutes + Caract(10) + EbMarqueurRoutesFin() + Caract(10), "")
+	RENVOYER oLanceur
+FIN
+
+PROCEDURE EbTestEchecRoutes(oListe est un cEbListeRoutes) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		tabRoutes est un tableau de chaînes = oListe.Execute()
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Cas normal, première utilisation : le script est écrit à la racine du projet avec l'identifiant du projet, owl le lance (chemin du script en argument) et les routes sont rendues dans l'ordre.
+PROCEDURE scenario_liste_premiere_utilisation()
+	oDisque   est un cEbSystemeFichiersFictif                   = EbTestDisqueRoutes(EbTestConfRoutes())
+	oLanceur  est un cEbProgrammesFictifs                       = EbTestLanceurRoutes("GET /  [accueil]" + Caract(10) + "POST /clients  [clients.store]")
+	oListe    est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	tabRoutes est un tableau de chaînes                         = oListe.Execute()
+	sScript   est une chaîne                                    = EbJointChemin("C:\Projets\mon-app", "ebony-routes.owl")
+	dbgVérifieEgalité(tabRoutes..Occurrence, 2, "deux routes")
+	dbgVérifieEgalité(tabRoutes[1], "GET /  [accueil]", "première route")
+	dbgVérifieEgalité(tabRoutes[2], "POST /clients  [clients.store]", "seconde route")
+	dbgVérifieVrai(oListe.ScriptEcrit(), "le script vient d'être écrit")
+	dbgVérifieEgalité(oDisque.ContenuDe(sScript), EbContenuScriptRoutes("AppMonApp"), "contenu du script : l'identifiant du projet")
+	dbgVérifieEgalité(oLanceur.NbLancements(), 1, "un seul lancement")
+	dbgVérifieEgalité(oLanceur.DernierProgramme(), "C:\owl\owl.exe", "le programme est owl, par son chemin absolu")
+	dbgVérifieEgalité(oLanceur.DerniersArguments()..Occurrence, 1, "un seul argument")
+	dbgVérifieEgalité(oLanceur.DerniersArguments()[1], sScript, "le script du projet")
+FIN
+
+// Le script est à l'utilisateur : s'il existe déjà (même modifié), il n'est ni réécrit ni compté comme écrit, et c'est lui qui est lancé.
+PROCEDURE scenario_liste_script_existant_jamais_remplace()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueRoutes(EbTestConfRoutes())
+	sScript est une chaîne                  = EbJointChemin("C:\Projets\mon-app", "ebony-routes.owl")
+	oDisque.AjouteFichier(sScript, "// modifié par l'utilisateur")
+	oLanceur  est un cEbProgrammesFictifs                       = EbTestLanceurRoutes("GET /  [accueil]")
+	oListe    est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	tabRoutes est un tableau de chaînes                         = oListe.Execute()
+	dbgVérifieEgalité(tabRoutes..Occurrence, 1, "la route est rendue")
+	dbgVérifieFaux(oListe.ScriptEcrit(), "rien n'a été écrit")
+	dbgVérifieEgalité(oDisque.ContenuDe(sScript), "// modifié par l'utilisateur", "le script de l'utilisateur est intact")
+	dbgVérifieEgalité(oLanceur.DerniersArguments()[1], sScript, "c'est lui qui est lancé")
+FIN
+
+// Un projet sans route : le script va au bout, la liste est vide, sans erreur.
+PROCEDURE scenario_liste_sans_route()
+	oDisque   est un cEbSystemeFichiersFictif                   = EbTestDisqueRoutes(EbTestConfRoutes())
+	oLanceur  est un cEbProgrammesFictifs                       = EbTestLanceurRoutes("")
+	oListe    est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	tabRoutes est un tableau de chaînes                         = oListe.Execute()
+	dbgVérifieEgalité(tabRoutes..Occurrence, 0, "aucune route")
+FIN
+
+// Refus 31 : pas d'ebony.conf dans le dossier courant. Rien n'est écrit ni lancé.
+PROCEDURE scenario_liste_refus_pas_un_projet()
+	oDisque  est un cEbSystemeFichiersFictif("C:\Projets\ailleurs")
+	oLanceur est un cEbProgrammesFictifs                            = EbTestLanceurRoutes("GET /  [accueil]")
+	oListe   est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	sRes     est une chaîne                                         = EbTestEchecRoutes(oListe)
+	dbgVérifieEgalité(Gauche(sRes, 3), "31|", "code 31")
+	dbgVérifieEgalité(oLanceur.NbLancements(), 0, "rien n'est lancé")
+	dbgVérifieEgalité(oDisque.NbFichiers(), 0, "rien n'est écrit")
+FIN
+
+// Refus 30 : OWL travaille ailleurs que dans le dossier de lancement, le script serait lancé au mauvais endroit.
+PROCEDURE scenario_liste_refus_owl_mal_place()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueRoutes(EbTestConfRoutes())
+	oDisque.DefinitActif("C:\ebony")
+	oLanceur est un cEbProgrammesFictifs                       = EbTestLanceurRoutes("GET /  [accueil]")
+	oListe   est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	dbgVérifieEgalité(Gauche(EbTestEchecRoutes(oListe), 3), "30|", "code 30")
+	dbgVérifieEgalité(oLanceur.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// Refus 62 : ebony.conf sans identifiant. Sans lui, le script ne saurait pas quelle procédure appeler : rien n'est écrit.
+PROCEDURE scenario_liste_refus_sans_identifiant()
+	oDisque  est un cEbSystemeFichiersFictif                   = EbTestDisqueRoutes("{}")
+	oLanceur est un cEbProgrammesFictifs                       = EbTestLanceurRoutes("GET /  [accueil]")
+	oListe   est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	dbgVérifieEgalité(Gauche(EbTestEchecRoutes(oListe), 3), "62|", "code 62")
+	dbgVérifieFaux(oDisque.FichierExiste(EbJointChemin("C:\Projets\mon-app", "ebony-routes.owl")), "script non écrit")
+	dbgVérifieEgalité(oLanceur.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// Refus 63 : owl est introuvable.
+PROCEDURE scenario_liste_refus_owl_introuvable()
+	oDisque  est un cEbSystemeFichiersFictif                   = EbTestDisqueRoutes(EbTestConfRoutes())
+	oLanceur est un cEbProgrammesFictifs
+	oListe   est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	dbgVérifieEgalité(Gauche(EbTestEchecRoutes(oListe), 3), "63|", "code 63")
+	dbgVérifieEgalité(oLanceur.NbLancements(), 0, "rien n'est lancé")
+FIN
+
+// Refus 64 : le script échoue (owl rend un code d'erreur, par exemple 65 pour une erreur de compilation) : le message donne le code et ce qu'owl a écrit.
+PROCEDURE scenario_liste_refus_script_en_echec()
+	oDisque  est un cEbSystemeFichiersFictif = EbTestDisqueRoutes(EbTestConfRoutes())
+	oLanceur est un cEbProgrammesFictifs
+	oLanceur.AjouteProgramme("owl", "C:\owl\owl.exe")
+	oLanceur.DefinitResultat(65, "", "Error at 'x' : attendu")
+	oListe est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	sRes   est une chaîne                                    = EbTestEchecRoutes(oListe)
+	dbgVérifieEgalité(Gauche(sRes, 3), "64|", "code 64")
+	dbgVérifieVrai(Position(sRes, "code 65") > 0, "le code d'owl est dans le message")
+	dbgVérifieVrai(Position(sRes, "Error at 'x'") > 0, "ce qu'owl a écrit est dans le message")
+FIN
+
+// Refus 64 aussi quand owl réussit mais que la liste manque : un script modifié qui n'écrit plus les marqueurs ne doit pas passer pour « aucune route ».
+PROCEDURE scenario_liste_refus_sortie_sans_marqueurs()
+	oDisque  est un cEbSystemeFichiersFictif = EbTestDisqueRoutes(EbTestConfRoutes())
+	oLanceur est un cEbProgrammesFictifs
+	oLanceur.AjouteProgramme("owl", "C:\owl\owl.exe")
+	oLanceur.DefinitResultat(0, "mon-app : projet créé par ebony" + Caract(10), "")
+	oListe est un cEbListeRoutes(oDisque, oDisque, oLanceur)
+	dbgVérifieEgalité(Gauche(EbTestEchecRoutes(oListe), 3), "64|", "code 64")
+FIN

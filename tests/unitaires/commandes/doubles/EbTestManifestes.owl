@@ -1,5 +1,5 @@
-// Le manifeste du module burin tel que l'installation le livre (modules/burin/execution/modules/burin.json), pour les faux disques des tests : sa copie ici donne aux suites les variables DB_* que le coeur n'ecrit plus lui-meme.
-// Copie, donc a tenir d'accord avec le vrai : un projet genere par le vrai ebony avec le vrai manifeste est controle par tests/integration/lanceur.ps1 (groupe projet : variables DB_* de SQLite, de PostgreSQL et de HFSQL).
+// Le manifeste du module burin pour les faux disques des tests : copie à tenir d'accord avec modules/burin/execution/modules/burin.json.
+// Elle donne aux suites les variables DB_* que le cœur n'écrit plus lui-même.
 EbTestManifestes est une CollectionDeProcédures
 
 	PROCEDURE EbTestManifesteBurin() : chaîne
@@ -99,7 +99,7 @@ EbTestManifestes est une CollectionDeProcédures
 		RENVOYER sTexte
 	FIN
 
-	// Les options d'un projet avec les variables que le manifeste de burin déclare pour ce fournisseur : ce que le flux réel obtient en lisant l'installation (AvecModules). Un kit sans base (fournisseur « ») n'en reçoit aucune.
+	// Les options d'un projet avec les variables que le manifeste de burin déclare pour ce fournisseur ; un kit sans base n'en reçoit aucune.
 	PROCEDURE EbTestOptionsAvecBurin(sKit est une chaîne, sBase est une chaîne, bAuth est un booléen, sTable est une chaîne) : cEbOptionsProjet
 		tabVide est un tableau
 		oBrutes est un cEbOptionsProjet = cEbOptionsProjet(sKit, sBase, bAuth, sTable)
@@ -122,8 +122,7 @@ EbTestManifestes est une CollectionDeProcédures
 		RENVOYER oFournisseurs
 	FIN
 
-	// Une entrée « fichiers » qui est une migration lisible par « ebony migrate » : la classe qui implémente iEbMigration, dont Monte() et Descend() ne font que TableauAjoute(tabSql, `instruction`) puis RENVOYER tabSql.
-	// sConditions : membres facultatifs déjà écrits en JSON (« » ou `"option": "auth", "commande": "new", `). Elle exige la capacité « migrations », garde un fichier existant et demande « ebony migrate » ensuite.
+	// Une entrée « fichiers » qui est une migration lisible par « ebony migrate » ; sConditions : membres facultatifs déjà écrits en JSON.
 	PROCEDURE EbTestEntreeMigration(sHorodatage est une chaîne, sIntention est une chaîne, sMonte est une chaîne, sDescend est une chaîne, sConditions est une chaîne) : chaîne
 		sNom    est une chaîne = "M" + sHorodatage + "_" + sIntention
 		sAccent est une chaîne = Caract(96)
@@ -136,7 +135,7 @@ EbTestManifestes est une CollectionDeProcédures
 		RENVOYER sJson
 	FIN
 
-	// Le contenu du membre « fichiers » d'un module auth de test : la migration des jetons (toujours, sans option) et, si sMonteUtilisateurs n'est pas vide, celle des utilisateurs (option auth, seulement avec « ebony new »).
+	// Le membre « fichiers » d'un module auth de test : la migration des jetons et, si sMonteUtilisateurs n'est pas vide, celle des utilisateurs.
 	PROCEDURE EbTestFichiersMigrations(sMonteJetons est une chaîne, sMonteUtilisateurs est une chaîne) : chaîne
 		sJson est une chaîne = EbTestEntreeMigration("202611100000", "CreeEbJetons", sMonteJetons, "DROP TABLE eb_jetons", "")
 		SI sMonteUtilisateurs <> "" ALORS
@@ -149,7 +148,7 @@ EbTestManifestes est une CollectionDeProcédures
 	PROCEDURE EbTestManifesteMigrations(sMonteJetons est une chaîne, sMonteUtilisateurs est une chaîne) : chaîne
 		RENVOYER `{ "fichiers": [ ` + EbTestFichiersMigrations(sMonteJetons, sMonteUtilisateurs) + ` ] }`
 	FIN
-	// Le projet d'un « ebony new » sans option : kit api, le fournisseur par défaut du manifeste de burin, sans authentification. Le cœur n'a plus ce défaut : il vient du manifeste, au moment de la commande.
+	// Le projet d'un « ebony new » sans option : kit api, fournisseur par défaut du manifeste de burin, sans authentification.
 	PROCEDURE EbTestOptionsParDefaut() : cEbOptionsProjet
 		oOptions est un cEbOptionsProjet = cEbOptionsProjet(EbKitDefaut(), EbTestFournisseurs().Defaut(), Faux, "")
 		RENVOYER oOptions

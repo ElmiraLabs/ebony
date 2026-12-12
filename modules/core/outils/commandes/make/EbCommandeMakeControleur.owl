@@ -1,0 +1,17 @@
+EbCommandeMakeControleur est une CollectionDeProcédures
+
+	// Racine de composition de « make controller » : écrit app/http/Controleur<Nom>.owl sans rien écraser. Erreurs : 25, 28, 30, 31.
+	PROCEDURE EbExecuteMakeControleur()
+		bJson       est un booléen                                                   = EbOptionPresente("--json")
+		bSimulation est un booléen                                                   = EbOptionPresente("--dry-run")
+		tabNom      est un tableau de chaînes                                        = EbNomDemandeMake(EbListeArgumentsApres("make"), "controller")
+		oSysteme    est un cEbSystemeFichiersReel
+		oMake       est un cEbMakeControleur(oSysteme, oSysteme)
+		oGenere     est un cEbControleurGenere <- oMake.Execute(tabNom, bSimulation)
+		SI bJson ALORS
+			Trace(EbJsonMakeControleur(oGenere))
+		SINON
+			Trace(EbTexteMakeControleur(oGenere))
+		FIN
+	FIN
+FIN

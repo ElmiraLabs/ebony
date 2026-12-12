@@ -1,6 +1,4 @@
-// Le composant qu'un module apporte à l'application (manifeste « composant »), tel que le cœur le lit : la classe de sa fabrique et d'où viennent ses arguments. Objet valeur immuable.
-// Le cœur n'en sait pas plus : il écrit, dans le registre des composants du projet (app/Composants.owl), la ligne qui crée cette fabrique, sans connaître le module par son nom.
-// Les arguments sont des SOURCES nommées dans ebony.conf (« base.fournisseur »), jamais du code : voir EbSourcesComposant pour la liste permise.
+// Le composant qu'un module apporte à l'application (manifeste « composant ») : la classe de sa fabrique et la source de ses arguments. Valeur immuable.
 cEbComposantModule est une Classe
 PRIVÉ
 	sModule    est une chaîne            = ""
@@ -25,7 +23,7 @@ PRIVÉ
 		RENVOYER :sFabrique
 	FIN
 
-	// Les sources des arguments du constructeur de la fabrique, dans l'ordre (« base.fournisseur » : le fournisseur de base noté dans ebony.conf).
+	// Les sources des arguments du constructeur de la fabrique, dans l'ordre.
 	PROCEDURE PUBLIQUE Sources() : tableau de chaînes
 		RENVOYER :tabSources
 	FIN

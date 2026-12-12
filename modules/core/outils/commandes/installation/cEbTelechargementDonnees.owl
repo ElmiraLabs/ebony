@@ -1,0 +1,49 @@
+// Télécharge le zip de données d'ebony.exe et sa somme depuis une release publique, à côté de l'exécutable.
+// Lit d'abord ebony-version.txt, qui nomme le zip. Erreur : code 49, rien n'est installé.
+cEbTelechargementDonnees est une Classe
+PRIVÉ
+	oTelechargement est un iEbTelechargement
+	oEcriture       est un iEbEcritureFichiers
+
+	PROCEDURE Constructeur(telechargement est un iEbTelechargement, ecriture est un iEbEcritureFichiers)
+		:oTelechargement <- telechargement
+		:oEcriture <- ecriture
+	FIN
+
+	PROCEDURE PRIVÉE Echec(sPartie est une chaîne, sCause est une chaîne)
+		TANTQUE Taille(sCause) > 0 ET Droite(sCause, 1) = "."
+			sCause = Gauche(sCause, Taille(sCause) - 1)
+		FIN
+		ExceptionDéclenche(49, "Téléchargement impossible (" + sPartie + ") : " + sCause + ". Rien n'a été installé. Vérifiez la connexion, puis relancez « ebony install » ; ou posez ebony-donnees-<version>.zip et sa somme .sha256 à côté de l'exécutable pour installer sans réseau.")
+	FIN
+
+	// Télécharge dans sDossier le zip et sa somme depuis sAdresse. Rend la version téléchargée.
+	PROCEDURE PUBLIQUE Execute(sAdresse est une chaîne, sDossier est une chaîne) : chaîne
+		sBase est une chaîne = sAdresse
+		TANTQUE Taille(sBase) > 0 ET Droite(sBase, 1) = "/"
+			sBase = Gauche(sBase, Taille(sBase) - 1)
+		FIN
+		sVersion est une chaîne = ""
+		QUAND EXCEPTION DANS
+			sVersion = SansEspace(Remplace(Remplace(:oTelechargement.LitTexte(sBase + "/ebony-version.txt"), Caract(13), ""), Caract(10), ""))
+		FAIRE
+			:Echec("la dernière version d'ebony, " + sBase + "/ebony-version.txt", ExceptionInfo(errMessage))
+		FIN
+		SI PAS EbVersionValide(sVersion) ALORS
+			:Echec("la dernière version d'ebony", "« " + sVersion + " » n'est pas un numéro de version (X.Y.Z), lu dans " + sBase + "/ebony-version.txt")
+		FIN
+		sZip est une chaîne = EbJointChemin(sDossier, "ebony-donnees-" + sVersion + ".zip")
+		QUAND EXCEPTION DANS
+			sSomme est une chaîne = :oTelechargement.LitTexte(sBase + "/ebony-donnees.zip.sha256")
+			:oEcriture.EcritTexte(sZip + ".sha256", sSomme)
+		FAIRE
+			:Echec("la somme de contrôle, " + sBase + "/ebony-donnees.zip.sha256", ExceptionInfo(errMessage))
+		FIN
+		QUAND EXCEPTION DANS
+			:oTelechargement.TelechargeFichier(sBase + "/ebony-donnees.zip", sZip)
+		FAIRE
+			:Echec("le zip de données, " + sBase + "/ebony-donnees.zip", ExceptionInfo(errMessage))
+		FIN
+		RENVOYER sVersion
+	FIN
+FIN

@@ -1,17 +1,15 @@
-// Lecture du membre « composant » du manifeste d'un module (modules/<nom>/execution/modules/<nom>.json) : la fabrique du composant que le module apporte à l'application, lue comme des DONNÉES.
-// Un manifeste sans « composant » n'en apporte aucun (le module n'a rien à démarrer). Une entrée invalide est une exception de code 22 qui la nomme (installation d'ebony abîmée : il faut la réinstaller).
-// Ce qui est lu finit en CODE dans le registre des composants du projet : le nom de la fabrique est donc contraint (lettres ASCII, chiffres et soulignés) et les arguments ne sont que des sources connues, jamais du texte libre.
-// Fonctions sans accès au disque : le texte lu est passé en argument, ce qui les rend testables sans faux disque.
+// Lecture du membre « composant » du manifeste d'un module, comme des données. Une entrée invalide lève (22).
+// Le nom de la fabrique finit dans du code : il est contraint, et les arguments sont des sources connues.
 EbLectureComposant est une CollectionDeProcédures
 
-	// Les sources d'argument qu'une fabrique peut demander au cœur, noms de membres d'ebony.conf : le fournisseur de base de données. Une autre source est refusée à la lecture.
+	// Les sources d'argument qu'une fabrique peut demander au cœur ; une autre est refusée.
 	PROCEDURE EbSourcesComposant() : tableau de chaînes
 		tabSources est un tableau de chaînes
 		TableauAjoute(tabSources, "base.fournisseur")
 		RENVOYER tabSources
 	FIN
 
-	// Le composant déclaré dans le texte d'un manifeste : un tableau d'un cEbComposantModule, ou vide si le manifeste n'en déclare pas. sModule est le nom du dossier du module.
+	// Le composant déclaré par le manifeste (un cEbComposantModule), ou vide.
 	PROCEDURE EbComposantsDuManifeste(sTexte est une chaîne, sChemin est une chaîne, sModule est une chaîne) : tableau
 		tabComposants est un tableau
 		j             est un JSON
@@ -20,7 +18,7 @@ EbLectureComposant est une CollectionDeProcédures
 		FIN
 		j = ChaîneVersJSON(sTexte)
 		SI JSONExiste(j, "composant") ALORS
-			oComposant est un cEbComposantModule = EbComposantDuManifeste(j.composant, sChemin + " : composant", sModule)
+			oComposant est un cEbComposantModule <- EbComposantDuManifeste(j.composant, sChemin + " : composant", sModule)
 			TableauAjoute(tabComposants, oComposant)
 		FIN
 		RENVOYER tabComposants
@@ -39,7 +37,7 @@ EbLectureComposant est une CollectionDeProcédures
 			ExceptionDéclenche(22, sOu + " : « fabrique » doit être le nom d'une classe (lettres ASCII, chiffres et soulignés, commençant par une lettre, 60 caractères au plus). Réinstallez ebony.")
 		FIN
 		SI JSONExiste(v, "arguments") ALORS
-			// Une liste, et rien d'autre : parcourir un objet rendrait ses valeurs comme des arguments, et parcourir un texte plante sans erreur attrapable (mesuré). Le type d'un JSON ne distingue pas une liste d'un objet : on regarde sa forme écrite.
+			// Une liste, et rien d'autre : le type d'un JSON ne distingue pas une liste d'un objet, on regarde sa forme écrite.
 			SI Gauche(JSONVersChaîne(v.arguments, psdMinifie), 1) <> "[" ALORS
 				ExceptionDéclenche(22, sOu + " : « arguments » doit être une liste de textes. Réinstallez ebony.")
 			FIN
@@ -59,7 +57,7 @@ EbLectureComposant est une CollectionDeProcédures
 		RENVOYER oComposant
 	FIN
 
-	// Vrai si le texte peut être le nom d'une classe fabrique : lettres ASCII, chiffres et soulignés, commençant par une lettre, 60 caractères au plus.
+	// Vrai si le texte peut être un nom de classe fabrique : lettres ASCII, chiffres, soulignés, 60 caractères au plus.
 	PROCEDURE EbNomFabriqueValide(sNom est une chaîne) : booléen
 		SI Taille(sNom) < 1 OU Taille(sNom) > 60 ALORS
 			RENVOYER Faux

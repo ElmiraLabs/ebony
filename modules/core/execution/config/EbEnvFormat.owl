@@ -1,8 +1,5 @@
-// Fonctions pures de la configuration : lecture d'un fichier .env et contrôle d'une valeur selon sa nature. Testées dans tests/unitaires/execution/config/.
-//
-// Format d'un fichier .env : une ligne « CLE=valeur ». Les lignes vides et celles qui commencent par # sont ignorées. Les espaces autour de la clé et de la valeur sont retirés ;
-// une valeur entre guillemets doubles ou simples perd ses guillemets (c'est le seul moyen de garder des espaces au bord). PAS de commentaire en fin de ligne : un # dans une valeur
-// (mot de passe) reste dans la valeur. La dernière ligne qui répète une clé l'emporte. Fins de ligne LF ou CRLF, BOM UTF-8 accepté.
+// Fonctions pures de la configuration : lecture d'un fichier .env et contrôle d'une valeur selon sa nature.
+// Une ligne .env s'écrit « CLE=valeur » ; # commence un commentaire, jamais en fin de ligne.
 EbEnvFormat est une CollectionDeProcédures
 
 	// Les natures connues d'une variable.
@@ -10,7 +7,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER sNature = "texte" OU sNature = "entier" OU sNature = "booleen" OU sNature = "port" OU sNature = "chemin" OU sNature = "liste"
 	FIN
 
-	// Vrai si le nom est utilisable comme clé : lettres ASCII, chiffres et soulignés, sans commencer par un chiffre.
+	// Vrai si le nom est utilisable comme clé (lettres ASCII, chiffres, soulignés, sans chiffre initial).
 	PROCEDURE EbEnvCleValide(sCle est une chaîne) : booléen
 		SI Taille(sCle) = 0 ALORS
 			RENVOYER Faux
@@ -26,7 +23,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER Vrai
 	FIN
 
-	// Vrai si la chaîne est un entier relatif écrit en chiffres (signe - ou + facultatif), d'au plus 9 chiffres (pas de dépassement).
+	// Vrai si la chaîne est un entier relatif d'au plus 9 chiffres.
 	PROCEDURE EbEnvEstEntier(sValeur est une chaîne) : booléen
 		sChiffres est une chaîne = sValeur
 		SI Gauche(sChiffres, 1) = "-" OU Gauche(sChiffres, 1) = "+" ALORS
@@ -44,21 +41,20 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER Vrai
 	FIN
 
-	// Vrai si la valeur est un booléen accepté : true, false, 1, 0, oui, non (casse indifférente).
+	// Vrai si la valeur est un booléen accepté : true, false, 1, 0, oui, non.
 	PROCEDURE EbEnvEstBooleen(sValeur est une chaîne) : booléen
 		sMinuscule est une chaîne = Minuscule(sValeur)
 		RENVOYER sMinuscule = "true" OU sMinuscule = "false" OU sMinuscule = "1" OU sMinuscule = "0" OU sMinuscule = "oui" OU sMinuscule = "non"
 	FIN
 
-	// La valeur d'un booléen accepté (voir EbEnvEstBooleen) : true, 1 et oui sont vrais ; tout le reste est faux.
+	// La valeur d'un booléen accepté : true, 1 et oui sont vrais.
 	PROCEDURE EbEnvValeurBooleenne(sValeur est une chaîne) : booléen
 		sMinuscule est une chaîne = Minuscule(sValeur)
 		RENVOYER sMinuscule = "true" OU sMinuscule = "1" OU sMinuscule = "oui"
 	FIN
 
-	// Ce que la nature attend, en une phrase (pour les messages) ; « » pour une nature inconnue.
+	// Ce que la nature attend, en une phrase, pour les messages.
 	PROCEDURE EbEnvAttendu(sNature est une chaîne, tabValeurs est un tableau de chaînes) : chaîne
-		// Déclarée avant le SELON : OWL 1.6.0 corrompt les variables locales quand une déclaration est dans un CAS non exécuté.
 		sListe est une chaîne = ""
 		SELON sNature
 			CAS "texte"
@@ -83,7 +79,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER ""
 	FIN
 
-	// Vrai si la valeur convient à la nature. Une valeur vide ne convient jamais (elle compte comme absente : voir cEbEnv).
+	// Vrai si la valeur convient à la nature ; une valeur vide ne convient jamais.
 	PROCEDURE EbEnvValeurConvient(sNature est une chaîne, sValeur est une chaîne, tabValeurs est un tableau de chaînes) : booléen
 		bConvient est un booléen = Faux
 		nPort     est un entier  = 0
@@ -119,7 +115,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER bConvient
 	FIN
 
-	// Les lignes d'un texte, sans retour chariot, sans BOM en tête de fichier.
+	// Les lignes d'un texte, sans retour chariot ni BOM.
 	PROCEDURE EbEnvLignes(sTexte est une chaîne) : tableau de chaînes
 		sSansBom est une chaîne = sTexte
 		SI Taille(sSansBom) > 0 ET Asc(Milieu(sSansBom, 1, 1)) = 65279 ALORS
@@ -128,7 +124,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER ChaîneDécoupe(Remplace(sSansBom, Caract(13), ""), Caract(10))
 	FIN
 
-	// La valeur d'une ligne « CLE=valeur » : espaces de bord retirés, puis guillemets doubles ou simples entourant la valeur retirés.
+	// La valeur d'une ligne « CLE=valeur », espaces et guillemets de bord retirés.
 	PROCEDURE EbEnvValeurDeLigne(sApresEgal est une chaîne) : chaîne
 		sValeur est une chaîne = SansEspace(Remplace(sApresEgal, Caract(9), " "))
 		nTaille est un entier  = Taille(sValeur)
@@ -138,7 +134,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER sValeur
 	FIN
 
-	// Les couples clé/valeur d'un fichier .env. Les lignes invalides sont ignorées ici (voir EbEnvLignesInvalides).
+	// Les couples clé/valeur d'un fichier .env ; les lignes invalides sont ignorées.
 	PROCEDURE EbEnvAnalyse(sTexte est une chaîne) : tableau associatif de chaînes
 		valeurs   est un tableau associatif de chaînes
 		tabLignes est un tableau de chaînes            = EbEnvLignes(sTexte)
@@ -155,7 +151,7 @@ EbEnvFormat est une CollectionDeProcédures
 		RENVOYER valeurs
 	FIN
 
-	// Les numéros (à partir de 1) des lignes qui ne sont ni vides, ni des commentaires, ni de la forme « CLE=valeur » avec une clé valide. Jamais le contenu de la ligne : il peut être un secret.
+	// Les numéros des lignes invalides, jamais leur contenu (ce pourrait être un secret).
 	PROCEDURE EbEnvLignesInvalides(sTexte est une chaîne) : tableau de chaînes
 		tabNumeros est un tableau de chaînes
 		tabLignes  est un tableau de chaînes = EbEnvLignes(sTexte)

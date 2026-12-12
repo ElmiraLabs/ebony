@@ -1,0 +1,123 @@
+// Tests de cEbTelechargementDonnees avec un faux réseau et un faux disque : la version, la somme, puis le zip.
+
+// Un serveur qui publie la version 0.1.5, la somme et le zip, et le dossier de l'exécutable.
+PROCEDURE EbTestTelDisque() : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets")
+	oDisque.CreeDossier("D:\Setup")
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestTelReseau(oDisque est un cEbSystemeFichiersFictif) : cEbTelechargementFictif
+	oReseau est un cEbTelechargementFictif(oDisque)
+	oReseau.AjouteReponse("https://exemple.test/ebony/ebony-version.txt", "0.1.5" + Caract(13) + Caract(10))
+	oReseau.AjouteReponse("https://exemple.test/ebony/ebony-donnees.zip.sha256", "abc123  ebony-donnees.zip" + Caract(10))
+	oReseau.AjouteReponse("https://exemple.test/ebony/ebony-donnees.zip", "octets du zip")
+	RENVOYER oReseau
+FIN
+
+// Lance le téléchargement et rend « code|message » si il lève, ou « » s'il réussit.
+PROCEDURE EbTestTelEchec(oTelechargement est un cEbTelechargementDonnees, sAdresse est une chaîne) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		sVersion est une chaîne = oTelechargement.Execute(sAdresse, "D:\Setup")
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Téléchargement réussi : la somme et le zip sont écrits à côté de l'exécutable sous les noms que lit l'installation.
+PROCEDURE scenario_telechargement_reussi()
+	oDisque         est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau         est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	sVersion        est une chaîne                                             = oTelechargement.Execute("https://exemple.test/ebony", "D:\Setup")
+	dbgVérifieEgalité(sVersion, "0.1.5", "la version, sans fin de ligne")
+	dbgVérifieEgalité(oDisque.ContenuDe("D:\Setup\ebony-donnees-0.1.5.zip"), "octets du zip", "le zip est écrit sous le nom versionné")
+	dbgVérifieEgalité(oDisque.ContenuDe("D:\Setup\ebony-donnees-0.1.5.zip.sha256"), "abc123  ebony-donnees.zip" + Caract(10), "la somme est écrite à côté")
+	dbgVérifieEgalité(oReseau.NbTelechargements(), 1, "un seul fichier téléchargé : le zip")
+FIN
+
+// Une barre finale dans l'adresse ne double pas les barres.
+PROCEDURE scenario_telechargement_adresse_avec_barre_finale()
+	oDisque         est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau         est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	dbgVérifieEgalité(EbTestTelEchec(oTelechargement, "https://exemple.test/ebony/"), "", "le téléchargement réussit")
+FIN
+
+// Version illisible : code 49, rien n'est téléchargé, le message dit comment installer sans réseau.
+PROCEDURE scenario_telechargement_version_illisible_49()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oReseau.DefinitPanne("ebony-version.txt", "le serveur ne répond pas : connexion refusée")
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	nAvant          est un entier                                     = oDisque.NbFichiers()
+	sRes            est une chaîne                                    = EbTestTelEchec(oTelechargement, "https://exemple.test/ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "49|", "code 49")
+	dbgVérifieVrai(Position(sRes, "connexion refusée") > 0, "reprend la cause : " + sRes)
+	dbgVérifieVrai(Position(sRes, "sans réseau") > 0, "dit comment installer sans réseau : " + sRes)
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+	dbgVérifieEgalité(oReseau.NbTelechargements(), 0, "rien n'est téléchargé")
+FIN
+
+// Le fichier de version ne contient pas un numéro de version : code 49, rien n'est téléchargé.
+PROCEDURE scenario_telechargement_version_invalide_49()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oReseau.AjouteReponse("https://exemple.test/ebony/ebony-version.txt", "<html>404</html>")
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	sRes            est une chaîne                                    = EbTestTelEchec(oTelechargement, "https://exemple.test/ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "49|", "code 49")
+	dbgVérifieVrai(Position(sRes, "n'est pas un numéro de version") > 0, "dit pourquoi : " + sRes)
+	dbgVérifieEgalité(oReseau.NbTelechargements(), 0, "rien n'est téléchargé")
+FIN
+
+// Adresse inconnue du serveur (404) : code 49.
+PROCEDURE scenario_telechargement_adresse_inconnue_49()
+	oDisque         est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau         est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	sRes            est une chaîne                                             = EbTestTelEchec(oTelechargement, "https://exemple.test/autre")
+	dbgVérifieEgalité(Gauche(sRes, 3), "49|", "code 49")
+	dbgVérifieVrai(Position(sRes, "404") > 0, "reprend le statut : " + sRes)
+FIN
+
+// Somme introuvable : code 49, le zip n'est pas téléchargé.
+PROCEDURE scenario_telechargement_somme_introuvable_49()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oReseau.DefinitPanne("sha256", "réponse HTTP 404 Not Found")
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	sRes            est une chaîne                                    = EbTestTelEchec(oTelechargement, "https://exemple.test/ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "49|", "code 49")
+	dbgVérifieVrai(Position(sRes, "somme de contrôle") > 0, "dit ce qui manque : " + sRes)
+	dbgVérifieEgalité(oReseau.NbTelechargements(), 0, "le zip n'est pas téléchargé")
+	dbgVérifieFaux(oDisque.FichierExiste("D:\Setup\ebony-donnees-0.1.5.zip"), "pas de zip")
+FIN
+
+// Le zip échoue : code 49, il n'y a pas de zip sur le disque (donc « ebony install » retéléchargera).
+PROCEDURE scenario_telechargement_zip_echoue_49()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oReseau est un cEbTelechargementFictif <- EbTestTelReseau(oDisque)
+	oReseau.DefinitPanne("ebony-donnees.zip", "connexion interrompue")
+	oTelechargement est un cEbTelechargementDonnees(oReseau, oDisque)
+	sRes            est une chaîne                                    = EbTestTelEchec(oTelechargement, "https://exemple.test/ebony")
+	dbgVérifieEgalité(Gauche(sRes, 3), "49|", "code 49")
+	dbgVérifieVrai(Position(sRes, "zip de données") > 0, "dit ce qui a échoué : " + sRes)
+	dbgVérifieFaux(oDisque.FichierExiste("D:\Setup\ebony-donnees-0.1.5.zip"), "pas de zip")
+FIN
+
+// ADejaUnZip : vrai quand un zip de données est posé à côté de l'exécutable, faux sinon ou quand ebony ne tourne pas dans un .exe.
+PROCEDURE scenario_installation_a_deja_un_zip()
+	oDisque est un cEbSystemeFichiersFictif <- EbTestTelDisque()
+	oDisque.EcritTexte("D:\Setup\ebony.exe", "binaire")
+	oDisque.DefinitExecutable("D:\Setup\ebony.exe")
+	oArchives     est un cEbArchivesFictives(oDisque)
+	oInstallation est un cEbInstallationExecutable(oDisque, oDisque, oArchives)
+	dbgVérifieFaux(oInstallation.ADejaUnZip(), "pas de zip")
+	oDisque.EcritTexte("D:\Setup\ebony-donnees-0.1.5.zip", "zip")
+	dbgVérifieVrai(oInstallation.ADejaUnZip(), "un zip")
+	oDisque.DefinitExecutable("")
+	dbgVérifieFaux(oInstallation.ADejaUnZip(), "pas d'exécutable : faux")
+FIN

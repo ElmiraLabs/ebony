@@ -1,5 +1,4 @@
-// Tests de EbLectureDependances : les modules dont un module a besoin, déclarés dans son manifeste (membre « dependances »), lus comme des DONNÉES. Aucun disque : le texte du manifeste est passé en argument.
-// Une entrée invalide est une exception de code 22 qui la nomme.
+// Tests de EbLectureDependances : les modules dont dépend un manifeste, lus sans disque ; une entrée invalide lève (22).
 
 // Lance la lecture et rend « code|message » si elle lève, ou « » si elle réussit.
 PROCEDURE EbTestRefusDependances(sTexte est une chaîne) : chaîne
@@ -31,7 +30,7 @@ PROCEDURE scenario_json_invalide_refuse()
 	dbgVérifieVrai(Position(sRes, "essai.json") > 0, "nomme le manifeste")
 FIN
 
-// « dependances » doit être une liste de noms : un texte, un objet ou un nombre sont refusés plutôt que lus de travers (OWL parcourt un objet en rendant ses valeurs, et un texte fait avorter sans erreur attrapable).
+// « dependances » doit être une liste de noms : un texte, un objet ou un nombre sont refusés.
 PROCEDURE scenario_formes_inattendues_refusees()
 	dbgVérifieEgalité(Gauche(EbTestRefusDependances(`{ "dependances": "burin" }`), 3), "22|", "texte")
 	dbgVérifieEgalité(Gauche(EbTestRefusDependances(`{ "dependances": { "a": "burin" } }`), 3), "22|", "objet")

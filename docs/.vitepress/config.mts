@@ -49,36 +49,29 @@ export default defineConfig({
         items: [
           { text: 'Introduction', link: '/guides/introduction' },
           { text: 'Installation', link: '/guides/installation' },
+          { text: 'Premiers pas', link: '/guides/premiers-pas' },
           { text: 'Ebony sous Linux', link: '/guides/linux' },
-          { text: 'Adopter Ebony dans un projet existant', link: '/guides/adopter-un-projet' },
-          { text: 'Ajouter un module', link: '/guides/ajouter-un-module' }
+          { text: 'Adopter Ebony dans un projet existant', link: '/guides/adopter-un-projet' }
         ]
       },
       {
         text: 'Les bases',
         items: [
+          { text: 'Structure d\'un projet', link: '/guides/structure' },
+          { text: 'Routes, contexte et middlewares', link: '/guides/routes' },
           { text: 'Configuration', link: '/guides/configuration' },
           { text: 'ebony.conf', link: '/guides/ebony-conf' },
           { text: 'Tests', link: '/guides/tests' },
           { text: 'Déployer', link: '/guides/deployer' },
           { text: 'Dépanner', link: '/guides/depanner' },
-          { text: 'Journal', link: '/guides/journalisation' },
-          { text: "Jetons d'accès", link: '/guides/token' }
-        ]
-      },
-      {
-        text: 'Base de données',
-        items: [
-          { text: 'Migrations', link: '/guides/migrate' },
-          { text: 'La description : ressource.json', link: '/guides/ressource-json' }
+          { text: 'Journal', link: '/guides/journalisation' }
         ]
       },
       {
         text: 'Concepts',
         items: [
-          { text: 'Modules et kits', link: '/guides/modules' },
-          { text: "Où en est Ebony", link: '/guides/statut-et-limites' },
-          { text: 'Performance', link: '/guides/performance-et-limites' }
+          { text: 'Architecture', link: '/guides/architecture' },
+          { text: "Où en est Ebony", link: '/guides/statut-et-limites' }
         ]
       },
       {
@@ -89,8 +82,7 @@ export default defineConfig({
           { text: 'Glossaire', link: '/guides/glossaire' }
         ]
       }
-    ],
-    socialLinks: [{ icon: 'github', link: 'https://github.com/ElmiraLabs/ebony' }],
+    ],    socialLinks: [{ icon: 'github', link: 'https://github.com/ElmiraLabs/ebony' }],
     editLink: {
       pattern: 'https://github.com/ElmiraLabs/ebony/edit/main/docs/:path',
       text: 'Modifier cette page sur GitHub'

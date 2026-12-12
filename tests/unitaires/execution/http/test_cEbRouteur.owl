@@ -1,0 +1,254 @@
+// Tests de cEbRouteur, le routeur du noyau HTTP : le choix de la route, les groupes et les middlewares, router.resource, les adresses nommées et la gestion centrale des erreurs, sans serveur.
+
+PROCEDURE avantChaqueTest()
+	cEbRouteur.Remet()
+	cEbTestTraceHttp.Remet()
+FIN
+
+// Une requête complète : l'adresse est découpée comme le fait le service, le routeur répond, on relit le contexte.
+PROCEDURE EbTestRouteurAppelle(sMethode est une chaîne, sUrl est une chaîne, tEnt est un tableau associatif) : cEbContexte
+	tCoupe est un tableau de chaînes                          = ChaîneVersTableau(sUrl, "?")
+	tSeg   est un tableau de chaînes                          = ChaîneVersTableau(tCoupe[1], "/")
+	oCtx   est un cEbContexte(sMethode, tSeg, "", sUrl, tEnt)
+	cEbRouteur.Repond(oCtx)
+	RENVOYER oCtx
+FIN
+
+PROCEDURE EbTestRouteurSimple(sMethode est une chaîne, sUrl est une chaîne) : cEbContexte
+	tVide est un tableau associatif
+	RENVOYER EbTestRouteurAppelle(sMethode, sUrl, tVide)
+FIN
+
+PROCEDURE EbTestRouteurContient(sTexte est une chaîne, sMorceau est une chaîne) : booléen
+	RENVOYER Taille(Remplace(sTexte, sMorceau, "")) < Taille(sTexte)
+FIN
+
+// Un paramètre facultatif : « hello/:nom? » répond avec ou sans nom.
+PROCEDURE scenario_parametre_facultatif()
+	cEbRouteur.Get("hello/:nom?",(c) => c.EcritTexte("Bonjour " + c.LitParam("nom")))
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "hello").CorpsReponse(), "Bonjour ", "sans nom")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "hello/Ada").CorpsReponse(), "Bonjour Ada", "avec nom")
+FIN
+
+// Une contrainte refuse un identifiant non numérique ; à égalité de modèle, le segment littéral l'emporte sur le paramètre.
+PROCEDURE scenario_contrainte_et_priorite()
+	cEbRouteur.Get("clients/nouveau",(c) => c.EcritTexte("formulaire"))
+	cEbRouteur.Get("clients/:id",(c) => c.EcritTexte("client " + c.LitParam("id"))).Contrainte("id", "^[0-9]+$")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "clients/12").CorpsReponse(), "client 12", "identifiant numérique")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "clients/abc").StatutHttp(), 404, "identifiant non numérique : 404")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "clients/nouveau").CorpsReponse(), "formulaire", "le littéral gagne")
+FIN
+
+// Le littéral gagne même déclaré APRÈS le paramètre : c'est le score, pas l'ordre.
+PROCEDURE scenario_le_litteral_gagne_quel_que_soit_l_ordre()
+	cEbRouteur.Get("clients/:id",(c) => c.EcritTexte("client"))
+	cEbRouteur.Get("clients/nouveau",(c) => c.EcritTexte("formulaire"))
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "clients/nouveau").CorpsReponse(), "formulaire", "littéral déclaré après")
+FIN
+
+// Les paramètres de query se lisent dans la route.
+PROCEDURE scenario_query_lue_par_la_route()
+	cEbRouteur.Get("recherche",(c) => c.EcritTexte("q=" + c.LitQuery("q")))
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "recherche?q=caf%C3%A9+cr%C3%A8me").CorpsReponse(), "q=café crème", "query décodée, accents compris")
+FIN
+
+// Un routage par domaine : « fiche » n'existe que pour admin.test.
+PROCEDURE scenario_domaine()
+	cEbRouteur.Get("fiche",(c) => c.EcritTexte("fiche interne")).Domaine("admin.test")
+	tBon est un tableau associatif
+	tBon["host"] = "admin.test:8080"
+	dbgVérifieEgalité(EbTestRouteurAppelle("GET", "fiche", tBon).StatutHttp(), 200, "bon domaine")
+	tAutre est un tableau associatif
+	tAutre["host"] = "autre.test"
+	dbgVérifieEgalité(EbTestRouteurAppelle("GET", "fiche", tAutre).StatutHttp(), 404, "autre domaine : 404")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "fiche").StatutHttp(), 404, "sans Host : 404")
+FIN
+
+// Les adresses nommées : Url remplit les paramètres, omet le facultatif absent, et lève 500 sur un paramètre obligatoire manquant.
+PROCEDURE scenario_adresses_des_routes_nommees()
+	cEbRouteur.Get("clients/:id", EbTestGestionnairesHttp.EbTestRoute).Nomme("clients.show")
+	cEbRouteur.Get("hello/:nom?", EbTestGestionnairesHttp.EbTestRoute).Nomme("hello")
+	tId est un tableau associatif
+	tId["id"] = "7"
+	dbgVérifieEgalité(cEbRouteur.Url("clients.show", tId), "/api/clients/7", "avec paramètre")
+	tVide est un tableau associatif
+	dbgVérifieEgalité(cEbRouteur.Url("hello", tVide), "/api/hello", "facultatif omis")
+	tNom est un tableau associatif
+	tNom["nom"] = "Ada"
+	dbgVérifieEgalité(cEbRouteur.Url("hello", tNom), "/api/hello/Ada", "facultatif donné")
+	cEbRouteur.PoseBase("/")
+	dbgVérifieEgalité(cEbRouteur.Url("clients.show", tId), "/clients/7", "autre base")
+	QUAND EXCEPTION DANS
+		sRendu est une chaîne = cEbRouteur.Url("clients.show", tVide)
+		dbgVérifieEgalité(sRendu, "erreur attendue", "paramètre obligatoire manquant")
+	FAIRE
+		dbgVérifieEgalité(ExceptionInfo(errCode), 500, "paramètre obligatoire manquant : 500")
+	FIN
+	QUAND EXCEPTION DANS
+		sInconnu est une chaîne = cEbRouteur.Url("n'existe-pas", tVide)
+		dbgVérifieEgalité(sInconnu, "erreur attendue", "nom inconnu")
+	FAIRE
+		dbgVérifieEgalité(ExceptionInfo(errCode), 500, "nom inconnu : 500")
+	FIN
+FIN
+
+// router.resource : cinq routes nommées pour un contrôleur à interface ; une méthode non déclarée répond 405.
+PROCEDURE scenario_ressource()
+	oControleur est un cEbTestControleurHttp
+	cEbRouteur.Ressource("produits", oControleur)
+	dbgVérifieEgalité(cEbRouteur.NbRoutes(), 5, "cinq routes")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "produits").CorpsReponse(), "index", "index")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "produits/5").CorpsReponse(), "montre:5", "montre")
+	dbgVérifieEgalité(EbTestRouteurSimple("POST", "produits").StatutHttp(), 201, "cree : 201")
+	dbgVérifieEgalité(EbTestRouteurSimple("PUT", "produits/5").CorpsReponse(), "met:5", "met")
+	dbgVérifieEgalité(EbTestRouteurSimple("DELETE", "produits/5").StatutHttp(), 204, "efface : 204")
+	dbgVérifieEgalité(EbTestRouteurSimple("PATCH", "produits/5").StatutHttp(), 405, "PATCH non déclaré : 405")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "Index;Montre;Cree;Met;Efface;", "chaque action appelée une fois")
+	tLignes est un tableau de chaînes = cEbRouteur.ListeRoutes()
+	dbgVérifieEgalité(tLignes[1], "GET /produits  [produits.index]", "liste lisible : première ligne")
+	dbgVérifieEgalité(tLignes[5], "DELETE /produits/:id  [produits.destroy]", "liste lisible : dernière ligne")
+FIN
+
+// Les groupes s'imbriquent : les préfixes s'additionnent, et les routes gardent leur nom.
+PROCEDURE scenario_groupes_imbriques()
+	cEbRouteur.Groupe("api", EbTestGestionnairesHttp.EbTestDeclareApi)
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "api/ping").StatutHttp(), 200, "route du groupe")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "api/v1/clients/3").StatutHttp(), 200, "route du sous-groupe")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "ping").StatutHttp(), 404, "sans le préfixe : 404")
+	tId est un tableau associatif
+	tId["id"] = "3"
+	dbgVérifieEgalité(cEbRouteur.Url("api.v1.clients", tId), "/api/api/v1/clients/3", "Url ajoute la base au préfixe du groupe")
+FIN
+
+// Après un groupe, le préfixe revient à ce qu'il était.
+PROCEDURE scenario_le_prefixe_du_groupe_ne_deborde_pas()
+	cEbRouteur.Groupe("api", EbTestGestionnairesHttp.EbTestDeclareApi)
+	cEbRouteur.Get("apres", EbTestGestionnairesHttp.EbTestRoute)
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "apres").StatutHttp(), 200, "route déclarée après le groupe : sans préfixe")
+FIN
+
+// L'ordre des middlewares : celui du serveur, puis celui du groupe, puis ceux de la route ; ils entourent la route comme un oignon.
+PROCEDURE scenario_ordre_des_middlewares()
+	cEbRouteur.UtiliseGlobal(EbTestGestionnairesHttp.EbTestMiddlewareA)
+	cEbRouteur.GroupeUtilise("groupe", EbTestGestionnairesHttp.EbTestMiddlewareB, EbTestGestionnairesHttp.EbTestDeclareApi)
+	cEbRouteur.Get("seule", EbTestGestionnairesHttp.EbTestRoute)
+	EbTestRouteurSimple("GET", "groupe/ping")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "A>B>route;<B<A", "serveur, groupe, route")
+	cEbTestTraceHttp.Remet()
+	EbTestRouteurSimple("GET", "seule")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "A>route;<A", "la route hors groupe n'a que le middleware du serveur")
+FIN
+
+// Un middleware de route s'ajoute après ceux du serveur ; un middleware qui refuse empêche la route.
+PROCEDURE scenario_middleware_de_route_qui_refuse()
+	cEbRouteur.Get("secret", EbTestGestionnairesHttp.EbTestRoute).Utilise(EbTestGestionnairesHttp.EbTestMiddlewareRefuse)
+	oCtx est un cEbContexte = EbTestRouteurSimple("GET", "secret")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 401, "refusé")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "refus;", "la route n'a pas été appelée")
+FIN
+
+// La paire clé/valeur d'une route arrive au middleware, la route elle-même est ensuite appelée.
+PROCEDURE scenario_parametre_de_middleware_de_route()
+	cEbRouteur.Get("limite", EbTestGestionnairesHttp.EbTestRoute).UtiliseParam(EbTestGestionnairesHttp.EbTestMiddlewareParam, "limite", "3/60")
+	EbTestRouteurSimple("GET", "limite")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "param=3/60|;route;", "paramètre reçu puis route")
+FIN
+
+// Aucune route : 404 JSON ; une route pour une autre méthode : 405 ; les corps sont ceux d'EbErreurHttp.
+PROCEDURE scenario_404_et_405()
+	cEbRouteur.Get("seule", EbTestGestionnairesHttp.EbTestRoute)
+	oInconnue est un cEbContexte = EbTestRouteurSimple("GET", "inconnue")
+	dbgVérifieEgalité(oInconnue.StatutHttp(), 404, "404")
+	dbgVérifieEgalité(oInconnue.CorpsReponse(), `{"code":"introuvable","message":"Route inconnue."}`, "corps du 404")
+	oMethode est un cEbContexte = EbTestRouteurSimple("POST", "seule")
+	dbgVérifieEgalité(oMethode.StatutHttp(), 405, "405")
+	dbgVérifieEgalité(oMethode.CorpsReponse(), `{"code":"methode_non_permise","message":"Méthode non permise pour cette route."}`, "corps du 405")
+FIN
+
+// Une erreur du client levée par une route garde son code et son message ; une erreur que connaît EbErreurHttp garde sa forme.
+PROCEDURE scenario_erreur_du_client()
+	cEbRouteur.Get("interdit", EbTestGestionnairesHttp.EbTestLeve403)
+	cEbRouteur.Get("erreur/:code", EbTestGestionnairesHttp.EbTestLeveCode)
+	oInterdit est un cEbContexte = EbTestRouteurSimple("GET", "interdit")
+	dbgVérifieEgalité(oInterdit.StatutHttp(), 403, "403 repris")
+	dbgVérifieEgalité(oInterdit.CorpsReponse(), `{"code":"erreur_http","message":"Interdit"}`, "403 : corps")
+	oIntrouvable est un cEbContexte = EbTestRouteurSimple("GET", "erreur/404")
+	dbgVérifieEgalité(oIntrouvable.StatutHttp(), 404, "404 repris")
+	dbgVérifieEgalité(EbTestRouteurContient(oIntrouvable.CorpsReponse(), `"code":"introuvable"`), Vrai, "404 : forme d'EbErreurHttp")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "erreur/409").StatutHttp(), 409, "409 repris")
+FIN
+
+// Le 422 reprend le détail posé par le Poinçon (la liste « erreurs »).
+PROCEDURE scenario_422_avec_son_detail()
+	cEbRouteur.Get("invalide", EbTestGestionnairesHttp.EbTestLeve422)
+	oCtx est un cEbContexte = EbTestRouteurSimple("GET", "invalide")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 422, "422")
+	dbgVérifieEgalité(EbTestRouteurContient(oCtx.CorpsReponse(), `"erreurs":[{"champ":"nom"`), Vrai, "le détail est dans la réponse")
+FIN
+
+// Une exception qui n'est pas HTTP est une erreur du serveur : 500, message fixe, le détail ne sort pas.
+PROCEDURE scenario_erreur_du_serveur_masquee()
+	cEbRouteur.Get("plante", EbTestGestionnairesHttp.EbTestPlante)
+	oCtx est un cEbContexte = EbTestRouteurSimple("GET", "plante")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 500, "500")
+	dbgVérifieEgalité(oCtx.CorpsReponse(), `{"code":"erreur_interne","message":"Une erreur interne est survenue."}`, "message fixe")
+FIN
+
+// Un gestionnaire par code remplace la réponse standard pour CE code seulement.
+PROCEDURE scenario_gestionnaire_par_code()
+	cEbRouteur.Get("erreur/:code", EbTestGestionnairesHttp.EbTestLeveCode)
+	cEbRouteur.GereCode(418, EbTestGestionnairesHttp.EbTestGestionCode)
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "erreur/418").CorpsReponse(), "theiere : echec 418", "le code 418 a son gestionnaire")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "erreur/403").StatutHttp(), 403, "un autre code garde la réponse standard")
+FIN
+
+// Le gestionnaire global reçoit toute exception sans gestionnaire par code, avec le code déduit (0 pour une exception qui n'est pas HTTP).
+PROCEDURE scenario_gestionnaire_global()
+	cEbRouteur.Get("erreur/:code", EbTestGestionnairesHttp.EbTestLeveCode)
+	cEbRouteur.Get("plante", EbTestGestionnairesHttp.EbTestPlante)
+	cEbRouteur.GereGlobal(EbTestGestionnairesHttp.EbTestGestionGlobale)
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "erreur/403").CorpsReponse(), "global:403:echec 403:", "erreur HTTP")
+	oPlante est un cEbContexte = EbTestRouteurSimple("GET", "plante")
+	dbgVérifieEgalité(EbTestRouteurContient(oPlante.CorpsReponse(), "global:0:"), Vrai, "exception sans code : code 0")
+FIN
+
+// Le rapport n'est appelé que pour une erreur du serveur, jamais pour une erreur du client.
+PROCEDURE scenario_rapport_des_erreurs_du_serveur()
+	cEbRouteur.Get("erreur/:code", EbTestGestionnairesHttp.EbTestLeveCode)
+	cEbRouteur.Get("plante", EbTestGestionnairesHttp.EbTestPlante)
+	cEbRouteur.Rapporte(EbTestGestionnairesHttp.EbTestRapporte)
+	EbTestRouteurSimple("GET", "erreur/403")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "", "une erreur du client n'est pas rapportée")
+	EbTestRouteurSimple("GET", "erreur/503")
+	EbTestRouteurSimple("GET", "plante")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "rapport:503:GET:echec 503;rapport:0:GET;", "503 puis l'exception sans code")
+FIN
+
+// Abandonne lève l'exception d'une erreur HTTP, que le gestionnaire central transforme en réponse.
+PROCEDURE scenario_abandonne()
+	cEbRouteur.Get("abandon",(c) => cEbRouteur.Abandonne(404, "Client introuvable"))
+	oCtx est un cEbContexte = EbTestRouteurSimple("GET", "abandon")
+	dbgVérifieEgalité(oCtx.StatutHttp(), 404, "404")
+	dbgVérifieEgalité(EbTestRouteurContient(oCtx.CorpsReponse(), "Client introuvable"), Vrai, "message transmis")
+FIN
+
+// Le contexte courant est celui de la requête en cours ; Termine l'efface.
+PROCEDURE scenario_contexte_courant()
+	cEbRouteur.Get("courant", EbTestGestionnairesHttp.EbTestCourant)
+	dbgVérifieEgalité(cEbRouteur.EnCours(), Faux, "aucune requête au départ")
+	dbgVérifieEgalité(EbTestRouteurSimple("GET", "courant").CorpsReponse(), "courant=GET", "la route lit le contexte courant")
+	dbgVérifieEgalité(cEbRouteur.EnCours(), Vrai, "le contexte courant reste jusqu'à Termine")
+	cEbRouteur.Termine()
+	dbgVérifieEgalité(cEbRouteur.EnCours(), Faux, "Termine l'efface")
+FIN
+
+// Remet repart de zéro : plus de route, plus de middleware de serveur.
+PROCEDURE scenario_remet()
+	cEbRouteur.UtiliseGlobal(EbTestGestionnairesHttp.EbTestMiddlewareA)
+	cEbRouteur.Get("x", EbTestGestionnairesHttp.EbTestRoute)
+	cEbRouteur.Remet()
+	dbgVérifieEgalité(cEbRouteur.NbRoutes(), 0, "plus de route")
+	cEbRouteur.Get("x", EbTestGestionnairesHttp.EbTestRoute)
+	EbTestRouteurSimple("GET", "x")
+	dbgVérifieEgalité(cEbTestTraceHttp.Lit(), "route;", "plus de middleware de serveur")
+FIN

@@ -1,5 +1,4 @@
-// Les kits d'ebony : un kit est la liste des modules (hors cœur, toujours présent) qu'un projet reçoit à sa création. Fonctions pures, testées dans tests/unitaires/commandes/nouveau/.
-// « api » (le kit par défaut) : la base de données, le Poinçon (la validation des corps de requête) et l'authentification par jetons. « slim » : le cœur seul, sans base ni authentification. Le choix est noté dans ebony.conf (« modules »).
+// Les kits d'ebony : la liste des modules (hors cœur) qu'un projet reçoit à sa création. « api » (défaut) ou « slim » (cœur seul). Fonctions pures.
 EbKits est une CollectionDeProcédures
 
 	// Le kit par défaut de « ebony new » et « ebony init ».
@@ -12,7 +11,7 @@ EbKits est une CollectionDeProcédures
 		RENVOYER "api|slim"
 	FIN
 
-	// Les modules d'un kit, hors cœur, dans l'ordre où ils sont copiés (la base avant l'authentification, qui en dépend ; le Poinçon n'a aucune dépendance). Un kit inconnu donne ceux du kit par défaut : l'appelant a validé le nom.
+	// Les modules d'un kit, hors cœur, dans l'ordre de copie. Un kit inconnu donne ceux du kit par défaut.
 	PROCEDURE EbModulesDuKit(sKit est une chaîne) : tableau de chaînes
 		tabModules est un tableau de chaînes
 		SI Minuscule(sKit) = "slim" ALORS
@@ -24,7 +23,15 @@ EbKits est une CollectionDeProcédures
 		RENVOYER tabModules
 	FIN
 
-	// Les modules d'un kit sous forme de tableau JSON (["burin","poincon","auth"], [] pour le cœur seul), pour ebony.conf : OWL rend « null » quand on affecte un tableau OWL à un membre JSON, d'où ce texte.
+	// Le préfixe des adresses d'un kit : vide pour slim, « api » pour le kit api.
+	PROCEDURE EbBaseUrlDuKit(sKit est une chaîne) : chaîne
+		SI Minuscule(sKit) = "slim" ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER "api"
+	FIN
+
+	// Les modules d'un kit sous forme de tableau JSON, pour ebony.conf.
 	PROCEDURE EbModulesEnJson(sKit est une chaîne) : chaîne
 		sTexte est une chaîne = ""
 		POUR TOUT sModule DE EbModulesDuKit(sKit)

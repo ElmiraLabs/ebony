@@ -1,0 +1,141 @@
+// Ajoute ebony au PATH de l'utilisateur, ou l'en retire, dans le registre.
+// N'écrit rien si le PATH a des %VARIABLES% ou des accents : le message dit quoi faire à la main.
+cEbInscriptionPath est une Classe
+PRIVÉ
+	oVariables   est un iEbVariablesUtilisateur
+	sNomVariable est une chaîne                 = "Path"
+
+	PROCEDURE Constructeur(variables est un iEbVariablesUtilisateur, sVariable est une chaîne)
+		:oVariables <- variables
+		:sNomVariable = sVariable
+	FIN
+
+	// Ajoute le dossier d'une version au PATH et retire celui des autres versions de la base.
+	PROCEDURE PUBLIQUE Ajoute(sDossierBin est une chaîne, sBase est une chaîne) : chaîne
+		RENVOYER :Applique(sDossierBin, sBase, Faux)
+	FIN
+
+	// Retire du PATH toutes les entrées d'ebony de la base.
+	PROCEDURE PUBLIQUE Retire(sBase est une chaîne) : chaîne
+		RENVOYER :Applique("", sBase, Vrai)
+	FIN
+
+	// Vrai pour le dossier bin d'une version (…\bin) ou le dossier d'une version (<base>\X.Y.Z).
+	PROCEDURE PRIVÉE EstEntreeEbony(sEntree est une chaîne, sBase est une chaîne) : booléen
+		sPrefixe est une chaîne = Minuscule(EbNormaliseChemin(sBase)) + "\"
+		sNormale est une chaîne = Minuscule(EbNormaliseChemin(sEntree))
+		SI Gauche(sNormale, Taille(sPrefixe)) <> sPrefixe ALORS
+			RENVOYER Faux
+		FIN
+		SI Droite(sNormale, 4) = "\bin" ALORS
+			RENVOYER Vrai
+		FIN
+		sReste est une chaîne = Droite(sNormale, Taille(sNormale) - Taille(sPrefixe))
+		RENVOYER Position(sReste, "\") = 0 ET EbVersionValide(sReste)
+	FIN
+
+	PROCEDURE PRIVÉE Applique(sDossierBin est une chaîne, sBase est une chaîne, bRetire est un booléen) : chaîne
+		sGenre est une chaîne = :oVariables.Genre(:sNomVariable)
+		sBrut  est une chaîne = ""
+		SI sGenre <> "absente" ALORS
+			sBrut = :oVariables.Lit(:sNomVariable)
+		FIN
+
+		// On garde l'ordre des entrées : celles d'ebony sont retirées, les autres conservées.
+		tabBrutes    est un tableau            = ChaîneVersTableau(sBrut, ";")
+		tabActuelles est un tableau de chaînes
+		tabNouvelles est un tableau de chaînes
+		tabRetirees  est un tableau de chaînes
+		bCibleDejaLa est un booléen            = Faux
+		sEntree      est une chaîne            = ""
+		POUR i = 1 À tabBrutes..Occurrence
+			sEntree = tabBrutes[i]
+			SI SansEspace(sEntree) <> "" ALORS
+				TableauAjoute(tabActuelles, sEntree)
+				SI PAS bRetire ET EbMemeChemin(sEntree, sDossierBin) ALORS
+					// Le dossier est déjà là : on garde la première occurrence.
+					SI PAS bCibleDejaLa ALORS
+						bCibleDejaLa = Vrai
+						TableauAjoute(tabNouvelles, sEntree)
+					FIN
+				SINON
+					SI :EstEntreeEbony(sEntree, sBase) ALORS
+						TableauAjoute(tabRetirees, sEntree)
+					SINON
+						TableauAjoute(tabNouvelles, sEntree)
+					FIN
+				FIN
+			FIN
+		FIN
+		SI PAS bRetire ET PAS bCibleDejaLa ALORS
+			TableauAjoute(tabNouvelles, EbNormaliseChemin(sDossierBin))
+		FIN
+
+		sAvant est une chaîne = :Joint(tabActuelles)
+		sApres est une chaîne = :Joint(tabNouvelles)
+		SI sApres = sAvant ALORS
+			SI bRetire ALORS
+				RENVOYER "Aucune entrée d'ebony dans le PATH utilisateur : rien à retirer."
+			FIN
+			RENVOYER "Le dossier est déjà dans le PATH utilisateur : " + EbNormaliseChemin(sDossierBin)
+		FIN
+
+		// L'écriture est refusée si elle abîmerait le PATH.
+		sRaison est une chaîne = ""
+		SI sGenre = "extensible" ALORS
+			sRaison = "il contient des variables (%…%) qu'OWL ne sait pas conserver quand il écrit"
+		FIN
+		SI sGenre = "autre" ALORS
+			sRaison = "ce n'est pas un texte simple"
+		FIN
+		SI sRaison = "" ET (EbContientNonAscii(sBrut) OU EbContientNonAscii(sApres)) ALORS
+			sRaison = "il contient des accents qu'OWL ne sait pas écrire correctement"
+		FIN
+		SI sRaison <> "" ALORS
+			RENVOYER :ADireALaMain(sRaison, sDossierBin, tabRetirees, bRetire)
+		FIN
+
+		:oVariables.Ecrit(:sNomVariable, sApres)
+
+		sDit est une chaîne = ""
+		SI bRetire ALORS
+			sDit = "PATH utilisateur mis à jour : ebony retiré"
+			POUR i = 1 À tabRetirees..Occurrence
+				sDit = sDit + Caract(10) + "  retiré : " + tabRetirees[i]
+			FIN
+		SINON
+			sDit = "PATH utilisateur mis à jour : ajouté " + EbNormaliseChemin(sDossierBin)
+			POUR i = 1 À tabRetirees..Occurrence
+				sDit = sDit + Caract(10) + "  retiré (autre version d'ebony) : " + tabRetirees[i]
+			FIN
+		FIN
+		RENVOYER sDit + Caract(10) + "Ouvrez un nouveau terminal pour que le changement soit pris en compte (sinon, une nouvelle session Windows)."
+	FIN
+
+	PROCEDURE PRIVÉE Joint(tabEntrees est un tableau de chaînes) : chaîne
+		sRes est une chaîne = ""
+		POUR i = 1 À tabEntrees..Occurrence
+			SI i > 1 ALORS
+				sRes = sRes + ";"
+			FIN
+			sRes = sRes + tabEntrees[i]
+		FIN
+		RENVOYER sRes
+	FIN
+
+	PROCEDURE PRIVÉE ADireALaMain(sRaison est une chaîne, sDossierBin est une chaîne, tabRetirees est un tableau de chaînes, bRetire est un booléen) : chaîne
+		sDit est une chaîne = "Le PATH utilisateur n'a PAS été modifié : " + sRaison + "." + Caract(10)
+		SI bRetire ALORS
+			sDit = sDit + "Retirez ces entrées à la main (Windows : « Modifier les variables d'environnement pour votre compte », variable Path) :"
+		SINON
+			sDit = sDit + "Ajoutez ce dossier à la main (Windows : « Modifier les variables d'environnement pour votre compte », variable Path) : " + EbNormaliseChemin(sDossierBin)
+			SI tabRetirees..Occurrence > 0 ALORS
+				sDit = sDit + Caract(10) + "Retirez aussi ces entrées d'une autre version d'ebony :"
+			FIN
+		FIN
+		POUR i = 1 À tabRetirees..Occurrence
+			sDit = sDit + Caract(10) + "  " + tabRetirees[i]
+		FIN
+		RENVOYER sDit
+	FIN
+FIN

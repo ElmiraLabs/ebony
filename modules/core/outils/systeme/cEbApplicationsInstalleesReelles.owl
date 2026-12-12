@@ -1,0 +1,47 @@
+// Entrée « Applications installées » de l'utilisateur, dans la clé Uninstall du registre Windows.
+cEbApplicationsInstalleesReelles est une Classe implemente iEbApplicationsInstallees
+PRIVÉ
+	sCle est une chaîne = "Ebony"
+
+	PROCEDURE Constructeur(sNomDeCle est une chaîne)
+		:sCle = sNomDeCle
+	FIN
+
+	PROCEDURE PRIVÉE Chemin() : chaîne
+		RENVOYER "HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\" + :sCle
+	FIN
+
+	// Lève une exception si l'écriture échoue.
+	PROCEDURE PRIVÉE Ecrit(sNom est une chaîne, sValeur est une chaîne)
+		SI PAS RegistreEcrit(:Chemin(), sNom, sValeur) ALORS
+			ExceptionDéclenche(61, "écriture impossible dans « Applications installées » (" + sNom + ") : " + ErreurInfo())
+		FIN
+	FIN
+
+	PROCEDURE PUBLIQUE Declare(sNom est une chaîne, sVersion est une chaîne, sEditeur est une chaîne, sEmplacement est une chaîne, sDesinstallation est une chaîne)
+		// Ignore l'échec quand la clé existe déjà.
+		RegistreCréeClé(:Chemin())
+		:Ecrit("DisplayName", sNom)
+		:Ecrit("DisplayVersion", sVersion)
+		:Ecrit("Publisher", sEditeur)
+		:Ecrit("InstallLocation", sEmplacement)
+		:Ecrit("UninstallString", sDesinstallation)
+		SI PAS RegistreEcrit(:Chemin(), "NoModify", 1) OU PAS RegistreEcrit(:Chemin(), "NoRepair", 1) ALORS
+			ExceptionDéclenche(61, "écriture impossible dans « Applications installées » (NoModify) : " + ErreurInfo())
+		FIN
+	FIN
+
+	PROCEDURE PUBLIQUE Existe() : booléen
+		RENVOYER RegistreTypeValeur(:Chemin(), "DisplayName") <> ""
+	FIN
+
+	PROCEDURE PUBLIQUE Retire() : booléen
+		SI PAS :Existe() ALORS
+			RENVOYER Faux
+		FIN
+		SI PAS RegistreSupprimeClé(:Chemin()) ALORS
+			ExceptionDéclenche(61, "suppression impossible de l'entrée « Applications installées » : " + ErreurInfo())
+		FIN
+		RENVOYER Vrai
+	FIN
+FIN

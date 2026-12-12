@@ -1,0 +1,101 @@
+// Tests de cEbMakeMiddleware (« ebony make middleware ») avec un faux disque : fichier écrit, simulation, cinq refus (25, 28, 30, 31, 62), rien remplacé.
+
+PROCEDURE EbTestDisqueMiddleware(sConf est une chaîne) : cEbSystemeFichiersFictif
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
+	oDisque.CreeDossier("C:\Projets\mon-app")
+	oDisque.AjouteFichier("C:\Projets\mon-app\ebony.conf", sConf)
+	RENVOYER oDisque
+FIN
+
+PROCEDURE EbTestConfMiddleware() : chaîne
+	RENVOYER `{"projet":{"identifiant":"AppMonApp"}}`
+FIN
+
+PROCEDURE EbTestEchecMiddleware(oMake est un cEbMakeMiddleware, tabNom est un tableau de chaînes) : chaîne
+	sRes est une chaîne = ""
+	QUAND EXCEPTION DANS
+		oGenere est un cEbMiddlewareGenere <- oMake.Execute(tabNom, Faux)
+	FAIRE
+		sRes = ExceptionInfo(errCode) + "|" + ExceptionInfo(errMessage)
+	FIN
+	RENVOYER sRes
+FIN
+
+// Cas normal : le fichier est écrit sous app/http, nommé d'après l'identifiant du projet, avec le contenu du middleware.
+PROCEDURE scenario_make_middleware_ecrit_le_fichier()
+	oDisque  est un cEbSystemeFichiersFictif                           = EbTestDisqueMiddleware(EbTestConfMiddleware())
+	oMake    est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom   est un tableau de chaînes                                 = ["Journal", "des", "appels"]
+	oGenere  est un cEbMiddlewareGenere <- oMake.Execute(tabNom, Faux)
+	sFichier est une chaîne                                            = EbJointChemin("C:\Projets\mon-app", "app/http/MiddlewareJournalDesAppels.owl")
+	dbgVérifieVrai(oDisque.FichierExiste(sFichier), "le fichier existe")
+	dbgVérifieEgalité(oDisque.ContenuDe(sFichier), EbContenuDuMiddleware("AppMonAppMiddlewareJournalDesAppels", "AppMonAppPasseJournalDesAppels", "journal-des-appels"), "contenu du middleware")
+	dbgVérifieEgalité(oGenere.Chemin(), "app/http/MiddlewareJournalDesAppels.owl", "chemin relatif au projet")
+	dbgVérifieEgalité(oGenere.LaCollection(), "AppMonAppMiddlewareJournalDesAppels", "Collection")
+	dbgVérifieEgalité(oGenere.LaProcedure(), "AppMonAppPasseJournalDesAppels", "procédure")
+	dbgVérifieFaux(oGenere.Simulation(), "pas une simulation")
+FIN
+
+PROCEDURE scenario_make_middleware_dry_run_n_ecrit_rien()
+	oDisque est un cEbSystemeFichiersFictif                           = EbTestDisqueMiddleware(EbTestConfMiddleware())
+	nAvant  est un entier                                             = oDisque.NbFichiers()
+	oMake   est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom  est un tableau de chaînes                                 = ["Auth"]
+	oGenere est un cEbMiddlewareGenere <- oMake.Execute(tabNom, Vrai)
+	dbgVérifieVrai(oGenere.Simulation(), "simulation")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "aucun fichier écrit")
+	dbgVérifieEgalité(oGenere.Chemin(), "app/http/MiddlewareAuth.owl", "le chemin qui serait écrit")
+FIN
+
+// Refus 28 : le fichier existe déjà, il est intact et rien d'autre n'est écrit.
+PROCEDURE scenario_make_middleware_refuse_d_ecraser()
+	oDisque  est un cEbSystemeFichiersFictif = EbTestDisqueMiddleware(EbTestConfMiddleware())
+	sFichier est une chaîne                  = EbJointChemin("C:\Projets\mon-app", "app/http/MiddlewareAuth.owl")
+	oDisque.AjouteFichier(sFichier, "// à moi")
+	nAvant est un entier                              = oDisque.NbFichiers()
+	oMake  est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom est un tableau de chaînes                  = ["Auth"]
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabNom), 3), "28|", "code 28")
+	dbgVérifieEgalité(oDisque.ContenuDe(sFichier), "// à moi", "le fichier de l'utilisateur est intact")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien d'autre n'est écrit")
+FIN
+
+// Refus 25 : pas de nom, ou un nom sans lettre ni chiffre.
+PROCEDURE scenario_make_middleware_refuse_un_nom_vide()
+	oDisque est un cEbSystemeFichiersFictif            = EbTestDisqueMiddleware(EbTestConfMiddleware())
+	nAvant  est un entier                              = oDisque.NbFichiers()
+	oMake   est un cEbMakeMiddleware(oDisque, oDisque)
+	tabVide est un tableau de chaînes
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabVide), 3), "25|", "aucun nom")
+	tabSymboles est un tableau de chaînes = ["!!"]
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabSymboles), 3), "25|", "un nom sans lettre ni chiffre")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN
+
+// Refus 62 : ebony.conf sans identifiant. Sans lui, les noms ne peuvent pas être fabriqués : rien n'est écrit.
+PROCEDURE scenario_make_middleware_refuse_sans_identifiant()
+	oDisque est un cEbSystemeFichiersFictif            = EbTestDisqueMiddleware("{}")
+	nAvant  est un entier                              = oDisque.NbFichiers()
+	oMake   est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom  est un tableau de chaînes                  = ["Auth"]
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabNom), 3), "62|", "code 62")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN
+
+PROCEDURE scenario_make_middleware_refuse_hors_projet()
+	oDisque est un cEbSystemeFichiersFictif("C:\Projets\ailleurs")
+	oMake   est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom  est un tableau de chaînes                              = ["Auth"]
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabNom), 3), "31|", "code 31")
+	dbgVérifieEgalité(oDisque.NbFichiers(), 0, "rien n'est écrit")
+FIN
+
+PROCEDURE scenario_make_middleware_refuse_owl_mal_place()
+	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueMiddleware(EbTestConfMiddleware())
+	oDisque.DefinitActif("C:\ebony")
+	nAvant est un entier                              = oDisque.NbFichiers()
+	oMake  est un cEbMakeMiddleware(oDisque, oDisque)
+	tabNom est un tableau de chaînes                  = ["Auth"]
+	dbgVérifieEgalité(Gauche(EbTestEchecMiddleware(oMake, tabNom), 3), "30|", "code 30")
+	dbgVérifieEgalité(oDisque.NbFichiers(), nAvant, "rien n'est écrit")
+FIN

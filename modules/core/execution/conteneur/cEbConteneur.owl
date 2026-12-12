@@ -1,0 +1,73 @@
+// Le conteneur d'injection du noyau : range des fabriques par nom et les résout à la demande.
+cEbConteneur est une Classe
+PRIVÉ
+	GLOBAL
+	tFabriques est un tableau associatif
+	tUniques   est un tableau associatif
+	tInstances est un tableau associatif
+	bPret      est un booléen            = Faux
+
+	PROCEDURE GLOBALE Prepare()
+		SI PAS cEbConteneur.bPret ALORS
+			tVideFabriques est un tableau associatif
+			cEbConteneur.tFabriques = tVideFabriques
+			tVideUniques est un tableau associatif
+			cEbConteneur.tUniques = tVideUniques
+			tVideInstances est un tableau associatif
+			cEbConteneur.tInstances = tVideInstances
+			cEbConteneur.bPret      = Vrai
+		FIN
+	FIN
+
+	// Range une fabrique sous un nom ; un nom déjà pris lève 500.
+	PROCEDURE GLOBALE Enregistre(sNom est une chaîne, hFabrique est une procédure, bUnique est un booléen)
+		cEbConteneur.Prepare()
+		SI Taille(sNom) = 0 ALORS
+			ExceptionDéclenche(500, "Conteneur : le nom d'un service ne peut pas être vide.")
+		FIN
+		SI TableauCherche(cEbConteneur.tFabriques, sNom) > 0 ALORS
+			ExceptionDéclenche(500, "Conteneur : le service '" + sNom + "' est déjà enregistré.")
+		FIN
+		cEbConteneur.tFabriques[sNom] = hFabrique
+		cEbConteneur.tUniques[sNom]   = bUnique
+	FIN
+
+	// Repart de zéro : plus aucune fabrique ni instance.
+	PROCEDURE PUBLIQUE GLOBALE Remet()
+		cEbConteneur.bPret = Faux
+		cEbConteneur.Prepare()
+	FIN
+
+	// Enregistre une fabrique : chaque résolution construit un nouvel objet.
+	PROCEDURE PUBLIQUE GLOBALE Lie(sNom est une chaîne, hFabrique est une procédure)
+		cEbConteneur.Enregistre(sNom, hFabrique, Faux)
+	FIN
+
+	// Enregistre une fabrique à instance unique : construite à la première résolution, puis partagée.
+	PROCEDURE PUBLIQUE GLOBALE LieUnique(sNom est une chaîne, hFabrique est une procédure)
+		cEbConteneur.Enregistre(sNom, hFabrique, Vrai)
+	FIN
+
+	// Vrai si un service est enregistré sous ce nom.
+	PROCEDURE PUBLIQUE GLOBALE EstLie(sNom est une chaîne) : booléen
+		cEbConteneur.Prepare()
+		RENVOYER TableauCherche(cEbConteneur.tFabriques, sNom) > 0
+	FIN
+
+	// Résout un service (valeur sans type : la ranger dans une variable du type voulu) ; un nom inconnu lève 500.
+	PROCEDURE PUBLIQUE GLOBALE Resous(sNom est une chaîne)
+		cEbConteneur.Prepare()
+		SI TableauCherche(cEbConteneur.tFabriques, sNom) < 1 ALORS
+			ExceptionDéclenche(500, "Conteneur : service inconnu '" + sNom + "'.")
+		FIN
+		SI cEbConteneur.tUniques[sNom] ALORS
+			SI TableauCherche(cEbConteneur.tInstances, sNom) < 1 ALORS
+				hCree est une procédure = cEbConteneur.tFabriques[sNom]
+				cEbConteneur.tInstances[sNom] = hCree()
+			FIN
+			RENVOYER cEbConteneur.tInstances[sNom]
+		FIN
+		hNouvelle est une procédure = cEbConteneur.tFabriques[sNom]
+		RENVOYER hNouvelle()
+	FIN
+FIN

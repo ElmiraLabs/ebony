@@ -1,14 +1,11 @@
-// Vérifie l'état du projet du dossier courant : ebony.conf lisible, et dossier ebony/ (la bibliothèque, ignorée par git) présent et conforme à la version minimale demandée.
-// Hors d'un projet (pas d'ebony.conf dans le dossier courant, pas de remontée vers les parents) la vérification est sans objet : elle réussit sans avertir, doctor sert aussi hors projet.
-// Décisions du 2026-10-25 : ebony/ absent = avertissement qui indique « ebony restore » (état normal après un git clone) ; ebony.conf illisible ou sans version minimale valide = erreur ;
-// ebony/ qui ne satisfait pas le minimum = avertissement. Quand « ebony restore » serait nécessaire mais refuserait (l'ebony installé ne satisfait pas le minimum), on le dit déjà ici.
-// Ne connaît que le port iEbSystemeFichiers : se teste avec un faux disque.
+// Vérifie l'état du projet du dossier courant : ebony.conf lisible, ebony/ présent et conforme à la version minimale.
+// Hors d'un projet, la vérification est sans objet.
 cEbVerifEtatProjet est une Classe implemente iEbVerification
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 	FIN
 
 	PROCEDURE PRIVÉE Resultat(statut est un entier, message est une chaîne, correction est une chaîne) : cEbResultatVerification
@@ -16,7 +13,7 @@ PRIVÉ
 		RENVOYER oResultat
 	FIN
 
-	// Version de l'ebony installé, ou « » si elle est illisible (la vérification de l'installation s'en plaint déjà : pas de doublon ici).
+	// Version de l'ebony installé, ou « » si elle est illisible.
 	PROCEDURE PRIVÉE VersionInstallee() : chaîne
 		sVersion est une chaîne = ""
 		QUAND EXCEPTION DANS
@@ -28,12 +25,11 @@ PRIVÉ
 		RENVOYER sVersion
 	FIN
 
-	// Pour un ebony/ absent, vide ou inadapté : la correction habituelle, ou le blocage si « ebony restore » refuserait de toute façon.
+	// La correction habituelle pour un ebony/ absent, vide ou inadapté, ou le blocage si « ebony restore » refuserait.
 	PROCEDURE PRIVÉE ResultatAReparer(message est une chaîne, correction est une chaîne, minimum est une chaîne) : cEbResultatVerification
 		sInstallee est une chaîne = :VersionInstallee()
 		SI sInstallee <> "" ALORS
 			SI PAS EbVersionSatisfait(sInstallee, minimum) ALORS
-				// Plus ancien que le minimum : « ebony upgrade » refuserait aussi (il ne rétrograde jamais). Plus récent mais d'une autre génération : upgrade aligne le projet.
 				sConseil est une chaîne = "Lancez « ebony upgrade » : il aligne la bibliothèque et ebony.conf sur la version installée (" + sInstallee + ")."
 				SI EbCompareVersions(sInstallee, minimum) < 0 ALORS
 					sConseil = "Installez un ebony d'au moins la version " + minimum + " (« ebony upgrade » ne rétrograde jamais un projet)."

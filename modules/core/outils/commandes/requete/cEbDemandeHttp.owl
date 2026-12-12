@@ -1,5 +1,4 @@
-// Une requête HTTP à envoyer (« ebony request ») : méthode, URL complète, en-têtes et corps. Objet valeur immuable, rempli par le constructeur.
-// Les en-têtes sont deux listes parallèles (noms, valeurs), dans l'ordre où l'utilisateur les a donnés.
+// Une requête HTTP à envoyer : méthode, URL, en-têtes (deux listes parallèles) et corps. Valeur immuable.
 cEbDemandeHttp est une Classe
 PRIVÉ
 	sMethode   est une chaîne            = ""

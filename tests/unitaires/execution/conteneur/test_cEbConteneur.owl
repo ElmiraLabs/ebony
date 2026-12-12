@@ -1,0 +1,106 @@
+// Tests de cEbConteneur, le conteneur d'injection du noyau : fabriques et instances uniques, noms inconnus ou en double, remise à zéro, dépendances passées par le constructeur, sans serveur.
+
+PROCEDURE avantChaqueTest()
+	cEbConteneur.Remet()
+FIN
+
+// Un service d'essai : il porte un nom et, s'il en reçoit un, le service dont il dépend.
+// Un compteur de constructions est tenu par un membre GLOBAL de cEbTestServiceConteneur.
+PROCEDURE EbTestConteneurFabriqueSimple() : cEbTestServiceConteneur
+	oService est un cEbTestServiceConteneur("simple")
+	RENVOYER oService
+FIN
+
+PROCEDURE EbTestConteneurFabriqueDepot() : cEbTestServiceConteneur
+	oDepot est un cEbTestServiceConteneur("depot")
+	RENVOYER oDepot
+FIN
+
+// Une fabrique qui résout elle-même sa dépendance : c'est le câblage qu'écrit l'utilisateur.
+PROCEDURE EbTestConteneurFabriqueControleur() : cEbTestServiceConteneur
+	oDepot      est un cEbTestServiceConteneur <- cEbConteneur.Resous("depot")
+	oControleur est un cEbTestServiceConteneur("controleur", oDepot)
+	RENVOYER oControleur
+FIN
+
+// Lie : chaque résolution construit un nouvel objet.
+PROCEDURE scenario_lie_construit_a_chaque_resolution()
+	cEbTestServiceConteneur.RemetCompte()
+	cEbConteneur.Lie("simple", EbTestConteneurFabriqueSimple)
+	oPremier est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	oSecond  est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	dbgVérifieEgalité(oPremier.Nom(), "simple", "l'objet est celui de la fabrique")
+	dbgVérifieEgalité(cEbTestServiceConteneur.Construits(), 2, "deux résolutions, deux constructions")
+FIN
+
+// LieUnique : l'objet est construit une seule fois, à la première résolution, puis partagé.
+PROCEDURE scenario_lie_unique_construit_une_fois_a_la_demande()
+	cEbTestServiceConteneur.RemetCompte()
+	cEbConteneur.LieUnique("simple", EbTestConteneurFabriqueSimple)
+	dbgVérifieEgalité(cEbTestServiceConteneur.Construits(), 0, "rien n'est construit à l'enregistrement")
+	oPremier est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	oSecond  est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	dbgVérifieEgalité(cEbTestServiceConteneur.Construits(), 1, "une seule construction")
+	oPremier.PoseMarque("vu")
+	dbgVérifieEgalité(oSecond.Marque(), "vu", "c'est le même objet")
+FIN
+
+// Une fabrique peut résoudre ses propres dépendances : le contrôleur reçoit le dépôt.
+PROCEDURE scenario_dependance_resolue_par_la_fabrique()
+	cEbConteneur.LieUnique("depot", EbTestConteneurFabriqueDepot)
+	cEbConteneur.Lie("controleur", EbTestConteneurFabriqueControleur)
+	oControleur est un cEbTestServiceConteneur <- cEbConteneur.Resous("controleur")
+	dbgVérifieEgalité(oControleur.Nom(), "controleur", "le contrôleur est construit")
+	dbgVérifieEgalité(oControleur.Dependance().Nom(), "depot", "il a reçu le dépôt")
+	oAutre est un cEbTestServiceConteneur <- cEbConteneur.Resous("controleur")
+	dbgVérifieEgalité(oAutre.Dependance().Marque() = oControleur.Dependance().Marque(), Vrai, "le dépôt unique est partagé")
+FIN
+
+// EstLie dit si un nom est enregistré.
+PROCEDURE scenario_est_lie()
+	dbgVérifieEgalité(cEbConteneur.EstLie("simple"), Faux, "avant l'enregistrement")
+	cEbConteneur.Lie("simple", EbTestConteneurFabriqueSimple)
+	dbgVérifieEgalité(cEbConteneur.EstLie("simple"), Vrai, "après l'enregistrement")
+	dbgVérifieEgalité(cEbConteneur.EstLie("autre"), Faux, "un autre nom")
+FIN
+
+// Un nom inconnu est une erreur nette (500) qui le nomme.
+PROCEDURE scenario_nom_inconnu_leve()
+	QUAND EXCEPTION DANS
+		oRes est un cEbTestServiceConteneur = cEbConteneur.Resous("absent")
+		dbgVérifieEgalité(oRes.Nom(), "erreur attendue", "nom inconnu")
+	FAIRE
+		dbgVérifieEgalité(ExceptionInfo(errCode), 500, "nom inconnu : 500")
+		dbgVérifieEgalité(Taille(Remplace(ExceptionInfo(errMessage), "absent", "")) < Taille(ExceptionInfo(errMessage)), Vrai, "le message nomme le service")
+	FIN
+FIN
+
+// Un nom enregistré deux fois, ou vide, est refusé : la faute de câblage se voit tout de suite.
+PROCEDURE scenario_nom_en_double_ou_vide_refuse()
+	cEbConteneur.Lie("simple", EbTestConteneurFabriqueSimple)
+	QUAND EXCEPTION DANS
+		cEbConteneur.Lie("simple", EbTestConteneurFabriqueSimple)
+		dbgVérifieEgalité(1, 2, "le doublon devait être refusé")
+	FAIRE
+		dbgVérifieEgalité(ExceptionInfo(errCode), 500, "doublon : 500")
+	FIN
+	QUAND EXCEPTION DANS
+		cEbConteneur.LieUnique("", EbTestConteneurFabriqueSimple)
+		dbgVérifieEgalité(1, 2, "le nom vide devait être refusé")
+	FAIRE
+		dbgVérifieEgalité(ExceptionInfo(errCode), 500, "nom vide : 500")
+	FIN
+FIN
+
+// Remet efface les fabriques ET les instances uniques : le scénario suivant repart de zéro.
+PROCEDURE scenario_remet_efface_fabriques_et_instances()
+	cEbTestServiceConteneur.RemetCompte()
+	cEbConteneur.LieUnique("simple", EbTestConteneurFabriqueSimple)
+	oAvant est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	dbgVérifieEgalité(oAvant.Nom(), "simple", "résolu avant la remise")
+	cEbConteneur.Remet()
+	dbgVérifieEgalité(cEbConteneur.EstLie("simple"), Faux, "la fabrique est effacée")
+	cEbConteneur.LieUnique("simple", EbTestConteneurFabriqueSimple)
+	oApres est un cEbTestServiceConteneur <- cEbConteneur.Resous("simple")
+	dbgVérifieEgalité(cEbTestServiceConteneur.Construits(), 2, "l'instance unique est reconstruite après Remet")
+FIN

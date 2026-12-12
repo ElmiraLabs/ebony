@@ -1,4 +1,4 @@
-// Résultat de « ebony install » : où ebony est installé, quelle version, et si c'était déjà fait. Objet valeur immuable, rempli par le constructeur.
+// Résultat de « ebony install » : où ebony est installé, quelle version, et si c'était déjà fait. Valeur immuable.
 cEbEbonyInstalle est une Classe
 PRIVÉ
 	sVersion      est une chaîne = ""

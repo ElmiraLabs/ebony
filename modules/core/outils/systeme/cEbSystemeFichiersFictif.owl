@@ -1,15 +1,11 @@
-// Adaptateur de test : un système de fichiers dont on choisit les réponses, sans toucher au disque.
-// Permet de reproduire sur n'importe quelle machine un cas qu'elle ne produit pas (racine de disque, chemin accentué, disque plein…).
-// Par défaut OWL est « bien placé » : le dossier actif est le dossier de lancement ; DefinitActif() simule un échec de placement.
-// Il simule aussi un disque en mémoire (dossiers et fichiers) pour les commandes qui écrivent : mêmes règles que le vrai (le dossier parent doit exister,
-// une copie exige que la source existe), et DefinitEchecSur() fait échouer toute opération dont le chemin contient un motif.
+// Système de fichiers de test : réponses au choix et disque en mémoire, sans toucher au disque.
 cEbSystemeFichiersFictif est une Classe implemente iEbSystemeFichiers implemente iEbEcritureFichiers
 PRIVÉ
-	sLancement est une chaîne
-	sActif     est une chaîne
-	// Initialisé à "" : un champ chaîne jamais assigné n'est PAS égal à "" en OWL 1.5.0 (sa taille est 0, mais « champ = "" » est faux).
+	sLancement            est une chaîne
+	sActif                est une chaîne
 	sInstallation         est une chaîne            = ""
 	sProgrammes           est une chaîne            = ""
+	sProgrammesLong       est une chaîne            = ""
 	sInstallationAffichee est une chaîne            = ""
 	tabDossiers           est un tableau de chaînes
 	tabFichiers           est un tableau de chaînes
@@ -20,6 +16,7 @@ PRIVÉ
 	sDernierEcrit         est une chaîne            = ""
 	nSuppressions         est un entier             = 0
 	sDernierSupprime      est une chaîne            = ""
+	sExecutable           est une chaîne            = ""
 
 	PROCEDURE Constructeur(DossierDeLancement est une chaîne)
 		:sLancement = DossierDeLancement
@@ -79,7 +76,16 @@ PRIVÉ
 		:sInstallationAffichee = DossierAffiche
 	FIN
 
-	// Par défaut le dossier des programmes est inconnu (vide).
+	// Définit le chemin du .exe qui s'exécute (vide : ebony ne tourne pas dans un .exe).
+	PROCEDURE PUBLIQUE DefinitExecutable(CheminExecutable est une chaîne)
+		:sExecutable = CheminExecutable
+	FIN
+
+	// Le nom long du dossier des programmes, s'il diffère du nom court.
+	PROCEDURE PUBLIQUE DefinitProgrammesLong(DossierLong est une chaîne)
+		:sProgrammesLong = DossierLong
+	FIN
+
 	PROCEDURE PUBLIQUE DefinitProgrammes(DossierProgrammes est une chaîne)
 		:sProgrammes = DossierProgrammes
 	FIN
@@ -130,7 +136,7 @@ PRIVÉ
 		RENVOYER :sActif
 	FIN
 
-	// Simule un échec d'écriture (disque plein, accès refusé…) : EcritFichierTemoin lève alors une exception portant cette cause.
+	// Simule un échec d'écriture : EcritFichierTemoin lève alors une exception avec cette cause.
 	PROCEDURE PUBLIQUE DefinitEcritureImpossible(cause est une chaîne)
 		:sCauseEcriture = cause
 	FIN
@@ -174,6 +180,10 @@ PRIVÉ
 		RENVOYER :sInstallation
 	FIN
 
+	PROCEDURE PUBLIQUE CheminExecutable() : chaîne
+		RENVOYER :sExecutable
+	FIN
+
 	PROCEDURE PUBLIQUE DossierInstallationAffiche() : chaîne
 		SI :sInstallationAffichee <> "" ALORS
 			RENVOYER :sInstallationAffichee
@@ -182,6 +192,13 @@ PRIVÉ
 	FIN
 
 	PROCEDURE PUBLIQUE DossierProgrammes() : chaîne
+		RENVOYER :sProgrammes
+	FIN
+
+	PROCEDURE PUBLIQUE DossierProgrammesLong() : chaîne
+		SI :sProgrammesLong <> "" ALORS
+			RENVOYER :sProgrammesLong
+		FIN
 		RENVOYER :sProgrammes
 	FIN
 
@@ -242,7 +259,7 @@ PRIVÉ
 		RENVOYER :ContenuDe(chemin)
 	FIN
 
-	// Comme fRepCree : crée aussi les dossiers parents. Comme fRepCree n'est pas à croire : si un fichier porte le nom, la création échoue ici (le vrai adaptateur le vérifie après coup).
+	// Crée aussi les dossiers parents ; échoue si un fichier porte déjà ce nom.
 	PROCEDURE PUBLIQUE CreeDossier(chemin est une chaîne)
 		:VerifiePanne(chemin)
 		SI :RangFichier(chemin) > 0 ALORS

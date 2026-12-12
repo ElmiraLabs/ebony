@@ -1,0 +1,213 @@
+// Une route : méthode, modèle d'adresse, gestionnaire, nom, contraintes, domaine et middlewares.
+cEbRoute est une Classe
+PRIVÉ
+	sMethode      est une chaîne    = ""
+	sModele       est une chaîne    = ""
+	hGestionnaire est une procédure
+		oControleur       est un iEbControleur
+		bControleur       est un booléen            = Faux
+		sAction           est une chaîne            = ""
+		sNom              est une chaîne            = ""
+		sHote             est une chaîne            = ""
+		tContraintes      est un tableau associatif
+		tMiddlewares      est un tableau associatif
+		tMiddlewareCle    est un tableau associatif
+		tMiddlewareValeur est un tableau associatif
+		nMiddlewares      est un entier             = 0
+		tParametres       est un tableau associatif
+
+	PROCEDURE Constructeur(sLaMethode est une chaîne, sLeModele est une chaîne)
+		:sMethode = sLaMethode
+		:sModele = sLeModele
+		tVideCon est un tableau associatif
+		:tContraintes = tVideCon
+		tVideMid est un tableau associatif
+		:tMiddlewares = tVideMid
+		tVideCle est un tableau associatif
+		:tMiddlewareCle = tVideCle
+		tVideVal est un tableau associatif
+		:tMiddlewareValeur = tVideVal
+		tVidePar est un tableau associatif
+		:tParametres = tVidePar
+	FIN
+
+	PROCEDURE PUBLIQUE Methode() : chaîne
+		RENVOYER :sMethode
+	FIN
+
+	PROCEDURE PUBLIQUE Modele() : chaîne
+		RENVOYER :sModele
+	FIN
+
+	// Le nom de la route (« » sans nom).
+	PROCEDURE PUBLIQUE LeNom() : chaîne
+		RENVOYER :sNom
+	FIN
+
+	PROCEDURE PUBLIQUE PoseGestionnaire(hLeGestionnaire est une procédure)
+		:hGestionnaire = hLeGestionnaire
+	FIN
+
+	// Le gestionnaire est l'action d'un contrôleur (Index, Montre, Cree, Met ou Efface).
+	PROCEDURE PUBLIQUE PoseControleur(oLeControleur est un iEbControleur, sLAction est une chaîne)
+		:oControleur <- oLeControleur
+		:sAction = sLAction
+		:bControleur = Vrai
+	FIN
+
+	PROCEDURE PUBLIQUE Nomme(sLeNom est une chaîne) : cEbRoute
+		:sNom = sLeNom
+		RENVOYER objet
+	FIN
+
+	// Contrainte d'expression régulière (PCRE) sur un paramètre ; sinon la route ne correspond pas.
+	PROCEDURE PUBLIQUE Contrainte(sParametre est une chaîne, sExpression est une chaîne) : cEbRoute
+		:tContraintes[sParametre] = sExpression
+		RENVOYER objet
+	FIN
+
+	// Limite la route à un domaine : l'en-tête Host commence par cet hôte.
+	PROCEDURE PUBLIQUE Domaine(sLHote est une chaîne) : cEbRoute
+		:sHote = sLHote
+		RENVOYER objet
+	FIN
+
+	// Ajoute un middleware à cette route (après ceux du serveur et des groupes).
+	PROCEDURE PUBLIQUE Utilise(hMiddleware est une procédure) : cEbRoute
+		RENVOYER :UtiliseParam(hMiddleware, "", "")
+	FIN
+
+	// Idem avec une paire clé/valeur lue par c.ParamMiddleware(clé).
+	PROCEDURE PUBLIQUE UtiliseParam(hMiddleware est une procédure, sCle est une chaîne, sValeur est une chaîne) : cEbRoute
+		:nMiddlewares = :nMiddlewares + 1
+		:tMiddlewares["m" + :nMiddlewares] = hMiddleware
+		:tMiddlewareCle["m" + :nMiddlewares] = sCle
+		:tMiddlewareValeur["m" + :nMiddlewares] = sValeur
+		RENVOYER objet
+	FIN
+
+	PROCEDURE PUBLIQUE NbMiddlewares() : entier
+		RENVOYER :nMiddlewares
+	FIN
+
+	PROCEDURE PUBLIQUE Middleware(nRang est un entier) : PROCEDURE
+		hRendu est une procédure = :tMiddlewares["m" + nRang]
+		RENVOYER hRendu
+	FIN
+
+	PROCEDURE PUBLIQUE MiddlewareCle(nRang est un entier) : chaîne
+		RENVOYER :tMiddlewareCle["m" + nRang]
+	FIN
+
+	PROCEDURE PUBLIQUE MiddlewareValeur(nRang est un entier) : chaîne
+		RENVOYER :tMiddlewareValeur["m" + nRang]
+	FIN
+
+	// Les paramètres d'adresse de la dernière correspondance.
+	PROCEDURE PUBLIQUE Params() : tableau associatif
+		RENVOYER :tParametres
+	FIN
+
+	PROCEDURE Decoupe(sTexte est une chaîne) : tableau de chaînes
+		tVide est un tableau de chaînes
+		SI sTexte = "" ALORS
+			RENVOYER tVide
+		FIN
+		RENVOYER ChaîneVersTableau(sTexte, "/")
+	FIN
+
+	// Rend -1 si la route ne correspond pas, sinon son score (segments littéraux) ; remplit Params().
+	PROCEDURE PUBLIQUE Correspond(tSeg est un tableau de chaînes, sLHote est une chaîne) : entier
+		SI :sHote <> "" ALORS
+			SI Minuscule(Gauche(sLHote, Taille(:sHote))) <> Minuscule(:sHote) ALORS
+				RENVOYER -1
+			FIN
+		FIN
+		tModele       est un tableau de chaînes = :Decoupe(:sModele)
+		nObligatoires est un entier             = 0
+		POUR i = 1 À tModele..Occurrence
+			SI Droite(tModele[i], 1) <> "?" ALORS
+				nObligatoires = nObligatoires + 1
+			FIN
+		FIN
+		bGlouton est un booléen = Faux
+		SI tModele..Occurrence > 0 ALORS
+			bGlouton = (Gauche(tModele[tModele..Occurrence], 1) = "*")
+		FIN
+		SI PAS bGlouton ALORS
+			SI tSeg..Occurrence < nObligatoires ALORS
+				RENVOYER -1
+			FIN
+			SI tSeg..Occurrence > tModele..Occurrence ALORS
+				RENVOYER -1
+			FIN
+		FIN
+		tTrouves est un tableau associatif
+		:tParametres = tTrouves
+		nScore est un entier = 0
+		SI bGlouton ALORS
+			nFixes est un entier = tModele..Occurrence - 1
+			SI tSeg..Occurrence <= nFixes ALORS
+				RENVOYER -1
+			FIN
+			POUR i = 1 À nFixes
+				SI tModele[i] <> tSeg[i] ALORS
+					RENVOYER -1
+				FIN
+			FIN
+			sReste est une chaîne = ""
+			POUR i = nFixes + 1 À tSeg..Occurrence
+				SI sReste <> "" ALORS
+					sReste = sReste + "/"
+				FIN
+				sReste = sReste + tSeg[i]
+			FIN
+			:tParametres[Milieu(tModele[tModele..Occurrence], 2)] = sReste
+			RENVOYER nFixes
+		FIN
+		POUR i = 1 À tSeg..Occurrence
+			SI Gauche(tModele[i], 1) = ":" ALORS
+				sNomParam est une chaîne = Milieu(tModele[i], 2)
+				SI Droite(sNomParam, 1) = "?" ALORS
+					sNomParam = Gauche(sNomParam, Taille(sNomParam) - 1)
+				FIN
+				SI TableauCherche(:tContraintes, sNomParam) > 0 ALORS
+					SI PAS RegexVérifie(tSeg[i], :tContraintes[sNomParam]) ALORS
+						RENVOYER -1
+					FIN
+				FIN
+				:tParametres[sNomParam] = tSeg[i]
+			SINON
+				SI tModele[i] <> tSeg[i] ALORS
+					RENVOYER -1
+				FIN
+				nScore = nScore + 1
+			FIN
+		FIN
+		RENVOYER nScore
+	FIN
+
+	// Exécute le gestionnaire (action du contrôleur ou procédure).
+	PROCEDURE PUBLIQUE Lance(oC est un cEbContexte)
+		SI :bControleur ALORS
+			SI :sAction = "Index" ALORS
+				:oControleur.Index(oC)
+			FIN
+			SI :sAction = "Montre" ALORS
+				:oControleur.Montre(oC)
+			FIN
+			SI :sAction = "Cree" ALORS
+				:oControleur.Cree(oC)
+			FIN
+			SI :sAction = "Met" ALORS
+				:oControleur.Met(oC)
+			FIN
+			SI :sAction = "Efface" ALORS
+				:oControleur.Efface(oC)
+			FIN
+		SINON
+			hAppel est une procédure = :hGestionnaire
+			hAppel(oC)
+		FIN
+	FIN
+FIN

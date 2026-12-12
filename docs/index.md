@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: Ebony
-  text: Des API OWL structurées, générées par une commande
+  text: Des applications OWL structurées, générées par une commande
   tagline: Pour le langage de programmation OWL (sans rapport avec l'OWL du W3C). Préversion 0.1.5.
   image:
     src: /logo-ebony.png
@@ -21,15 +21,13 @@ hero:
 
 features:
   - title: Un projet prêt à tourner
-    details: "ebony new crée un projet qui compile et démarre sous owl serve : configuration, service REST, bibliothèque, tests."
+    details: "ebony new crée un projet qui compile et démarre sous owl serve : service REST, route d'exemple, test, bibliothèque."
+  - title: Des routes dans un fichier
+    details: "start/Routes.owl déclare vos routes autour d'un routeur, d'un contexte de requête et de middlewares, à la manière d'AdonisJS."
   - title: Un code que vous lisez
-    details: "ebony make resource écrit l'entité, les repositories, le service, le contrôleur REST et les tests d'une table. Rien n'est caché."
-  - title: Des routes protégées
-    details: "Les routes générées demandent un jeton d'accès. Vous le créez avec ebony token create."
-  - title: Honnête sur ses limites
-    details: "Ce qui est fait, ce qui ne l'est pas encore et ce qui reste à vérifier est dit dans les guides."
+    details: "Les fichiers générés sont à vous : lisibles, sans commentaire superflu, modifiables."
 ---
 
-::: warning Le cœur est en chantier
-Ebony prépare un routeur, un contexte de requête et des middlewares, à la manière d'AdonisJS. Plusieurs guides sont retirés le temps de les réécrire ; ceux qui restent décrivent l'installation, la configuration, les bases de données et les commandes. La direction est décrite dans la [feuille de route](https://github.com/ElmiraLabs/ebony/blob/main/ROADMAP.md).
+::: tip Le cœur d'abord
+Cette préversion contient le **cœur** d'Ebony. Les modules facultatifs viendront ensuite : la direction est décrite dans la [feuille de route](https://github.com/ElmiraLabs/ebony/blob/main/ROADMAP.md).
 :::

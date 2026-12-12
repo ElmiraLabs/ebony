@@ -1,10 +1,9 @@
-// Construit le texte d'un fichier généré, ligne par ligne : indentation à la tabulation, fins de ligne LF, saut de ligne final (convention du dépôt, voir .gitattributes).
-// OWL n'a pas d'échappement dans ses chaînes : ce que l'appelant écrit entre guillemets est déjà du texte final (les guillemets, tabulations et sauts de ligne sont fabriqués avec Caract()).
+// Construit le texte d'un fichier généré, ligne par ligne : indentation à la tabulation, fins de ligne LF, saut de ligne final.
 cEbTexteCode est une Classe
 PRIVÉ
 	sTexte est une chaîne = ""
 
-	// Ajoute une ligne indentée de « niveau » tabulations. Une ligne vide reste vide, sans tabulations : le formateur d'OWL n'en laisse pas.
+	// Ajoute une ligne indentée de « niveau » tabulations ; une ligne vide reste vide.
 	PROCEDURE PUBLIQUE Ligne(niveau est un entier, contenu est une chaîne)
 		SI contenu <> "" ALORS
 			POUR i = 1 À niveau

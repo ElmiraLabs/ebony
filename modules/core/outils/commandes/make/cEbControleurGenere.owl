@@ -1,0 +1,35 @@
+// Ce que « ebony make controller » a fait (ou ferait avec --dry-run) : le fichier, la classe et le segment conseillé. Valeur immuable.
+cEbControleurGenere est une Classe
+PRIVÉ
+	sChemin     est une chaîne = ""
+	sClasse     est une chaîne = ""
+	sSegment    est une chaîne = ""
+	bSimulation est un booléen = Faux
+
+	PROCEDURE Constructeur(leChemin est une chaîne, laClasse est une chaîne, leSegment est une chaîne, enSimulation est un booléen)
+		:sChemin = leChemin
+		:sClasse = laClasse
+		:sSegment = leSegment
+		:bSimulation = enSimulation
+	FIN
+
+	// Le fichier du contrôleur, relatif au projet.
+	PROCEDURE PUBLIQUE Chemin() : chaîne
+		RENVOYER :sChemin
+	FIN
+
+	// Le nom de la classe (cControleurClient).
+	PROCEDURE PUBLIQUE Classe() : chaîne
+		RENVOYER :sClasse
+	FIN
+
+	// Le segment d'adresse conseillé pour cEbRouteur.Ressource.
+	PROCEDURE PUBLIQUE Segment() : chaîne
+		RENVOYER :sSegment
+	FIN
+
+	// Vrai si rien n'a été écrit (--dry-run).
+	PROCEDURE PUBLIQUE Simulation() : booléen
+		RENVOYER :bSimulation
+	FIN
+FIN

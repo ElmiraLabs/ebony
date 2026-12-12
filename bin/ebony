@@ -32,7 +32,11 @@ case "${1:-}" in
         ;;
 esac
 
-VERSION_OWL=$(owl --version | awk '{print $2}')
+# La version d'owl ne sert qu'a « ebony doctor » : les autres commandes ne lancent pas owl pour rien. Sans -owl= (ebony.exe), ebony la lit lui-meme.
+VERSION_OWL=""
+if [ "${1:-}" = "doctor" ]; then
+    VERSION_OWL=$(owl --version | awk '{print $2}')
+fi
 
 # owl se place dans la racine du projet quand le script est dans un projet : on transmet donc le dossier de lancement (-cwd=).
 LANCEMENT=$PWD
@@ -42,22 +46,8 @@ PROGRAMMES=${EBONY_PROGRAMMES:-}
 
 # Le code de sortie (0 = réussite, 1 = échec, 2 = usage incorrect) est rendu par Fermeture() de projet.owl (cEbCodeSortie) : owl le transmet tel quel.
 
-# Un mini-projet par commande (scripts/construit-entrees.ps1) : OWL analyse tout le projet à chaque lancement. Il est utilisé s'il existe (archive de distribution).
-# Le nom du dossier vient de CETTE liste, jamais du texte tapé : pas de chemin forgé.
+# OWL analyse tout le projet à chaque lancement (20 s environ) : un seul point d'entrée, ebony.owl.
 ENTREE=$RACINE/ebony.owl
-CONNUE=
-for C in doctor new init add make openapi migrate token env request restore upgrade install uninstall; do
-    if [ "${1:-}" = "$C" ]; then
-        CONNUE=1
-        if [ -f "$RACINE/.commandes/$C/ebony.owl" ]; then
-            ENTREE=$RACINE/.commandes/$C/ebony.owl
-        fi
-    fi
-done
-# L'aide ("ebony" seul, "ebony aide") et toute commande inconnue ont leur propre point d'entree : sans lui, elles recompilent ebony entier.
-if [ -z "$CONNUE" ] && [ -f "$RACINE/.commandes/aide/ebony.owl" ]; then
-    ENTREE=$RACINE/.commandes/aide/ebony.owl
-fi
 
 owl "$ENTREE" "-racine=$RACINE" "-affiche=$RACINE" "-owl=$VERSION_OWL" "-cwd=$LANCEMENT" "-programmes=$PROGRAMMES" "$@"
 exit $?

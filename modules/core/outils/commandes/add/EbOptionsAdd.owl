@@ -1,6 +1,4 @@
-// Lecture des arguments de « ebony add <module> [--base <fournisseur>] [--json] » : fonctions pures, testées dans tests/unitaires/commandes/add/.
-// --base s'écrit « --base valeur » ou « --base=valeur » ; ses valeurs permises viennent du module qui offre les fournisseurs (manifeste « fournisseurs »), pas du cœur. Les options à un seul tiret ou à barre oblique (« -racine=… » du lanceur) sont ignorées, comme pour les autres commandes.
-// Toute erreur d'usage est une exception de code 25 (code de sortie 2).
+// Lecture des arguments de « ebony add ». Fonctions pures ; une erreur d'usage est une exception de code 25.
 EbOptionsAdd est une CollectionDeProcédures
 
 	// L'usage, pour les messages d'erreur.
@@ -8,7 +6,7 @@ EbOptionsAdd est une CollectionDeProcédures
 		RENVOYER "ebony add <module> [--base <fournisseur>] [--json]"
 	FIN
 
-	// Trie les arguments qui suivent « add » : un seul nom de module, --base avec sa valeur, --json (sans effet ici : la sortie est choisie par la commande). Lève (25) pour un nom absent, invalide ou répété, une option inconnue ou une valeur de --base incorrecte.
+	// Trie les arguments qui suivent « add ». Lève (25) pour un nom absent, invalide ou répété, ou une option inconnue.
 	PROCEDURE EbAnalyseArgumentsAdd(tabArgs est un tableau de chaînes, oFournisseurs est un cEbFournisseursModule) : cEbDemandeAdd
 		sModule est une chaîne = ""
 		sBase   est une chaîne = ""

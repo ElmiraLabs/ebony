@@ -1,0 +1,20 @@
+// Somme SHA-256 et extraction de zip, avec les fonctions d'OWL.
+cEbArchivesReelles est une Classe implemente iEbArchives
+
+	PROCEDURE PUBLIQUE SommeSha256(sFichier est une chaîne) : chaîne
+		sChemin est une chaîne = EbCheminDuSysteme(sFichier)
+		SI PAS fFichierExiste(sChemin) ALORS
+			RENVOYER ""
+		FIN
+		sSomme est une chaîne = HashFichier(HA_SHA_256, sChemin)
+		RENVOYER sSomme
+	FIN
+
+	// Rend Faux si l'extraction échoue.
+	PROCEDURE PUBLIQUE ExtraitTout(sZip est une chaîne, sDestination est une chaîne) : booléen
+		zArchive est un zipArchive = zipOuvre(EbCheminDuSysteme(sZip))
+		bReussi  est un booléen    = zipExtraitTout(zArchive, EbCheminDuSysteme(sDestination))
+		zipFerme(zArchive)
+		RENVOYER bReussi
+	FIN
+FIN

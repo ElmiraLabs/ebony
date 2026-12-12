@@ -1,14 +1,10 @@
-// Vérifie qu'ebony pourra écrire dans le dossier d'où l'utilisateur l'a lancé : il y écrit un petit fichier de test, puis le supprime.
-// Toute génération (projet, module, migration) écrit dans ce dossier ; un refus d'accès, un disque plein ou un dossier protégé
-// se découvre ici plutôt qu'au milieu d'une génération. OWL ne lève rien en cas d'échec d'écriture : c'est le port qui le transforme en exception.
-// Si OWL n'a pas pu se placer dans le dossier de lancement, rien n'est écrit : « Accès au dossier » le signale déjà et un second message ferait doublon.
-// Ne connaît que le port iEbSystemeFichiers : se teste avec un faux disque.
+// Vérifie qu'ebony peut écrire dans le dossier de lancement, avec un petit fichier de test qu'il supprime ensuite.
 cEbVerifEcritureLancement est une Classe implemente iEbVerification
 PRIVÉ
 	oSysteme est un iEbSystemeFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers)
-		:oSysteme = systeme
+		:oSysteme <- systeme
 	FIN
 
 	// Identifiant stable de la vérification (sortie « ebony doctor --json ») : il ne change jamais, même si le libellé change.

@@ -15,8 +15,9 @@ rem "ebony --version" (ou -V) : une ligne "ebony X.Y.Z" lue dans modules\core\ex
 if /i "%~1"=="--version" goto :version
 if /i "%~1"=="-V" goto :version
 
+rem La version d'owl ne sert qu'a "ebony doctor" : les autres commandes ne lancent pas owl pour rien. Sans -owl= (ebony.exe), ebony la lit lui-meme.
 set "VERSION_OWL="
-for /f "tokens=2" %%v in ('owl --version') do set "VERSION_OWL=%%v"
+if /i "%~1"=="doctor" for /f "tokens=2" %%v in ('owl --version') do set "VERSION_OWL=%%v"
 
 rem owl se place dans la racine du projet quand le script est dans un projet : on transmet donc le dossier de lancement (-cwd=).
 rem Une racine de disque (D:\) se termine par une barre qui avalerait le guillemet : on la transmet avec "/" (D:/).
@@ -35,20 +36,13 @@ if exist "%EBONY_PROGRAMMES%\" for %%I in ("%EBONY_PROGRAMMES%") do set "PROGRAM
 
 rem Le code de sortie (0 = reussite, 1 = echec, 2 = usage incorrect) est rendu par Fermeture() de projet.owl (cEbCodeSortie) : owl le transmet tel quel.
 
-rem Un mini-projet par commande (scripts\construit-entrees.ps1) : OWL analyse tout le projet a chaque lancement (20 a 25 s pour ebony entier, 1 a 7 s pour une commande seule).
-rem Il est utilise s'il existe (archive, ou depot apres scripts\verifier.ps1). Sinon (un clone qui ne les a pas generes), le point d'entree complet.
-rem Le nom du dossier vient de CETTE liste, jamais du texte tape : pas de chemin forge.
+rem OWL analyse tout le projet a chaque lancement (20 s environ) : un seul point d'entree, ebony.owl.
 set "ENTREE=%RACINE%\ebony.owl"
-set "COMMANDE_CONNUE="
-for %%C in (doctor new init add make openapi migrate token env request restore upgrade install uninstall) do if /i "%~1"=="%%C" set "COMMANDE_CONNUE=1" & if exist "%RACINE%\.commandes\%%C\ebony.owl" set "ENTREE=%RACINE%\.commandes\%%C\ebony.owl"
-rem L'aide ("ebony" seul, "ebony aide") et toute commande inconnue ont leur propre point d'entree : sans lui, elles recompilent ebony entier (54 s).
-if not defined COMMANDE_CONNUE if exist "%RACINE%\.commandes\aide\ebony.owl" set "ENTREE=%RACINE%\.commandes\aide\ebony.owl"
-owl "%ENTREE%" "-racine=%RACINE%" "-affiche=%RACINE_AFFICHEE%" "-owl=%VERSION_OWL%" "-cwd=%LANCEMENT%" "-programmes=%PROGRAMMES_COURT%" %*
+owl "%ENTREE%" "-racine=%RACINE%" "-affiche=%RACINE_AFFICHEE%" "-owl=%VERSION_OWL%" "-cwd=%LANCEMENT%" "-programmes=%PROGRAMMES_COURT%" "-programmeslong=%EBONY_PROGRAMMES%" %*
 set "CODE_OWL=%ERRORLEVEL%"
 if not "%CODE_OWL%"=="0" exit /b %CODE_OWL%
 
-rem Apres une installation reussie, OWL ne pouvant pas modifier l'environnement, le lanceur ajoute le dossier bin de cette version au PATH de l'utilisateur.
-if /i "%~1"=="install" call :ajoute_au_path
+rem Le PATH (ajout apres install, retrait avant uninstall) est modifie par ebony lui-meme (cEbInscriptionPath) : le lanceur n'y touche plus.
 if /i "%~1"=="uninstall" goto :desinstalle
 exit /b %ERRORLEVEL%
 
@@ -62,23 +56,8 @@ if not defined VERSION_EBONY (
 echo ebony %VERSION_EBONY%
 exit /b 0
 
-:ajoute_au_path
-set "VERSION_EBONY="
-set /p VERSION_EBONY=<"%RACINE%\modules\core\execution\VERSION"
-if not defined VERSION_EBONY (
-    echo ebony : version introuvable dans "%RACINE%\modules\core\execution\VERSION", le PATH n'a pas ete modifie.
-    exit /b 1
-)
-rem EBONY_PATH_VAR : variable modifiee (Path par defaut). Les tests la redirigent pour ne jamais toucher au vrai PATH.
-if not defined EBONY_PATH_VAR set "EBONY_PATH_VAR=Path"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%BIN%ebony-path.ps1" -Dossier "%EBONY_PROGRAMMES%\ebony\%VERSION_EBONY%\bin" -Base "%EBONY_PROGRAMMES%\ebony" -NomVariable "%EBONY_PATH_VAR%"
-exit /b %ERRORLEVEL%
-
 :desinstalle
-rem "ebony uninstall" : owl a verifie et annonce ; le lanceur retire ebony du PATH, puis supprime les versions installees (ebony-supprime.ps1, bornee aux dossiers qui contiennent le marqueur INSTALLE).
-if not defined EBONY_PATH_VAR set "EBONY_PATH_VAR=Path"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%BIN%ebony-path.ps1" -Retire -Base "%EBONY_PROGRAMMES%\ebony" -NomVariable "%EBONY_PATH_VAR%"
-if errorlevel 1 exit /b %ERRORLEVEL%
+rem "ebony uninstall" : owl a verifie, annonce et retire ebony du PATH ; le lanceur supprime les versions installees (ebony-supprime.ps1, bornee aux dossiers qui contiennent le marqueur INSTALLE).
 rem DERNIERE ligne : ce lanceur est dans le dossier qui va etre supprime, cmd ne doit plus rien lire apres. "(goto) 2>nul &" termine le contexte du fichier avant de lancer la suppression
 rem (sinon cmd affiche "chemin introuvable" et renvoie un mauvais code : mesure). Le code de retour est celui de la suppression.
 (goto) 2>nul & powershell -NoProfile -ExecutionPolicy Bypass -File "%BIN%ebony-supprime.ps1" -Base "%EBONY_PROGRAMMES%\ebony"

@@ -1,24 +1,17 @@
-// « ebony install » : installe ebony lui-même dans le dossier des programmes de l'utilisateur (sous Windows %LOCALAPPDATA%\Programs\ebony\<version>\), à partir de la copie d'ebony
-// qui s'exécute (un clone du dépôt, ou une version déjà installée). L'ajout du dossier bin au PATH est fait ensuite par le lanceur (bin\ebony.cmd) : OWL ne peut ni lire ni écrire
-// l'environnement ni le registre (aucune fonction native pour piloter un programme (seule OuvreURL en lance un, sans argument ni sortie) ni lire une variable d'environnement, mesuré avec owl list natives).
-// Décisions du 2026-10-25 : un dossier par version (aucun fichier écrasé ni supprimé : ebony ne supprime jamais rien, OWL n'a pas de suppression récursive) ; copie du strict nécessaire
-// (EbManifeste) ; le fichier INSTALLE est écrit en dernier et sert de preuve que la copie est complète.
-//   - cette version est déjà installée (INSTALLE présent, même version) : « déjà installé », rien n'est écrit ;
-//   - le dossier de cette version existe mais sans INSTALLE complet : erreur, à supprimer à la main (comme pour ebony/ dans un projet).
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 22 installation d'ebony illisible, 40 copie d'ebony incomplète (il manque un dossier ou un fichier à copier), 41 dossier des programmes inconnu ou illisible,
-// 42 dossier de cette version occupé, 43 installation interrompue.
+// « ebony install » : installe ebony dans le dossier des programmes de l'utilisateur, un dossier par version, à partir de la copie qui s'exécute.
+// INSTALLE est écrit en dernier et prouve que la copie est complète. L'inscription dans le PATH est faite par cEbInscriptionPath.
+// Erreurs : 22 installation illisible, 40 copie incomplète, 41 dossier des programmes inconnu, 42 dossier de version occupé, 43 interrompue.
 cEbInstallationEbony est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
-	// Les noms (dossiers et fichiers du manifeste) qui manquent dans la copie d'ebony qui s'exécute, séparés par des virgules ; vide si tout est là.
+	// Les noms du manifeste qui manquent dans la copie d'ebony qui s'exécute, séparés par des virgules.
 	PROCEDURE PRIVÉE Manquants(source est une chaîne) : chaîne
 		sManquants est une chaîne = ""
 		POUR TOUT sDossier DE EbDossiersAInstaller()
@@ -79,11 +72,6 @@ PRIVÉ
 			:oEcriture.CreeDossier(sCible)
 			POUR TOUT sDossier DE EbDossiersAInstaller()
 				:oEcriture.CopieDossier(EbJointChemin(sSource, sDossier), EbJointChemin(sCible, sDossier))
-			FIN
-			POUR TOUT sDossierFacultatif DE EbDossiersFacultatifs()
-				SI :oSysteme.DossierExiste(EbJointChemin(sSource, sDossierFacultatif)) ALORS
-					:oEcriture.CopieDossier(EbJointChemin(sSource, sDossierFacultatif), EbJointChemin(sCible, sDossierFacultatif))
-				FIN
 			FIN
 			POUR TOUT sFichier DE EbFichiersAInstaller()
 				:oEcriture.CopieFichier(EbJointChemin(sSource, sFichier), EbJointChemin(sCible, sFichier))

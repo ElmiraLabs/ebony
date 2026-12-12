@@ -1,0 +1,32 @@
+// Ce que « ebony make middleware » affiche. Fonctions pures : se testent sans rien écrire.
+EbSortieMakeMiddleware est une CollectionDeProcédures
+
+	// Le texte : ce qui a été écrit (ou serait écrit), puis les trois façons de le brancher.
+	PROCEDURE EbTexteMakeMiddleware(oGenere est un cEbMiddlewareGenere) : chaîne
+		sNomComplet est une chaîne = oGenere.LaCollection() + "." + oGenere.LaProcedure()
+		sTexte      est une chaîne = ""
+		SI oGenere.Simulation() ALORS
+			sTexte += "Rien n'a été écrit (--dry-run). Serait écrit : " + oGenere.Chemin() + Caract(10)
+		SINON
+			sTexte += "Écrit : " + oGenere.Chemin() + Caract(10)
+		FIN
+		sTexte += "Pour l'utiliser, dans la procédure qui déclare vos routes (start/Routes.owl) :" + Caract(10)
+		sTexte += "  cEbRouteur.UtiliseGlobal(" + sNomComplet + ")   toutes les routes déclarées ensuite" + Caract(10)
+		sTexte += "  cEbRouteur.GroupeUtilise(" + Caract(34) + "v1" + Caract(34) + ", " + sNomComplet + ", ...)   toutes les routes d'un groupe" + Caract(10)
+		sTexte += "  cEbRouteur.Get(...).Utilise(" + sNomComplet + ")   une seule route"
+		RENVOYER sTexte
+	FIN
+
+	// Le JSON, sur une seule ligne : { "ok", "dryRun", "fichier", "collection", "procedure" }.
+	PROCEDURE EbJsonMakeMiddleware(oGenere est un cEbMiddlewareGenere) : chaîne
+		sSimulation est une chaîne = "false"
+		SI oGenere.Simulation() ALORS
+			sSimulation = "true"
+		FIN
+		sJson est une chaîne = "{" + EbJsonChaine("ok") + ":true," + EbJsonChaine("dryRun") + ":" + sSimulation
+		sJson += "," + EbJsonChaine("fichier") + ":" + EbJsonChaine(oGenere.Chemin())
+		sJson += "," + EbJsonChaine("collection") + ":" + EbJsonChaine(oGenere.LaCollection())
+		sJson += "," + EbJsonChaine("procedure") + ":" + EbJsonChaine(oGenere.LaProcedure()) + "}"
+		RENVOYER sJson
+	FIN
+FIN

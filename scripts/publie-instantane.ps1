@@ -1,5 +1,6 @@
 # Fabrique l'INSTANTANE PUBLIC d'ebony : l'arbre des fichiers publics, tel qu'il est au commit HEAD.
 # Deux modes :
+# Par defaut l'instantane est celui du COEUR SEUL (aucun module) ; -AvecModules garde les modules.
 #   -Destination <dossier neuf ou vide>  : ecrit l'instantane avec un depot git a HISTORIQUE NEUF (un seul commit) ;
 #   -Depot <clone existant du depot public> : remplace le contenu du clone par l'instantane et ajoute UN COMMIT de plus (l'historique existant est conserve).
 # Sens unique et local : ce script ne pousse RIEN, ne cree aucun depot distant et ne touche pas au depot de developpement. Envoyer l'instantane vers un depot public est une operation a part (git push), faite a la main.
@@ -21,7 +22,8 @@ param(
     [string]$Message = '',
     [string]$Gitleaks = '',
     [string]$Auteur = '',
-    [string]$Courriel = ''
+    [string]$Courriel = '',
+    [switch]$AvecModules
 )
 
 $ErrorActionPreference = 'Stop'
@@ -73,11 +75,60 @@ if ($entrees.Count -eq 0) { Echec "scripts\instantane-liste.txt est vide" }
 # Les fichiers de HEAD (pas ceux de l'arbre de travail) : git archive, extrait par tar.
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('ebony-instantane-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.tar')
 try {
-    $null = ExecuteGit (@('archive', '--format=tar', '--output', $archive, 'HEAD', '--') + $entrees)
+    # Une entree « !chemin » retire ce fichier de l'instantane (pathspec exclude de git).
+    $pathspecs = @($entrees | ForEach-Object { if ($_.StartsWith('!')) { ':(exclude)' + $_.Substring(1) } else { $_ } })
+    $null = ExecuteGit (@('archive', '--format=tar', '--output', $archive, 'HEAD', '--') + $pathspecs)
     & tar -xf $archive -C $destinationComplete
     if ($LASTEXITCODE -ne 0) { Echec "tar n'a pas pu extraire l'archive" }
 }
 finally { Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue }
+
+
+# Le COEUR SEUL (par defaut) : l'instantane ne contient aucun module. On retire modules/<tout sauf core>, les tests de ces modules (liste : scripts\modules-tests.ps1) et leurs tests d'integration, on regenere l'aiguillage des commandes
+# et on retire leurs commandes des listes des lanceurs. -AvecModules garde tout (instantane complet, pour le jour ou un module est publie). Ce qui reste se controle DANS l'instantane : owl --check projet.owl, scripts\controle-commandes.ps1 et scripts\test-rapide.ps1.
+if (-not $AvecModules) {
+    $racineCoeur = $destinationComplete.TrimEnd('\', '/')
+    $commandesRetirees = New-Object 'System.Collections.Generic.List[string]'
+    $modulesRetires = @()
+    $dossierModules = Join-Path $racineCoeur 'modules'
+    if (Test-Path -LiteralPath $dossierModules) {
+        foreach ($module in @(Get-ChildItem -LiteralPath $dossierModules -Directory | Where-Object { $_.Name -ne 'core' })) {
+            $declaration = Join-Path $module.FullName 'outils\commandes.json'
+            if (Test-Path -LiteralPath $declaration) {
+                $json = [IO.File]::ReadAllText($declaration, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                foreach ($commande in @($json.commandes)) { foreach ($nom in @($commande.noms)) { if ($nom -ne '') { $commandesRetirees.Add([string]$nom) } } }
+            }
+            $modulesRetires += $module.Name
+            Remove-Item -LiteralPath $module.FullName -Recurse -Force
+        }
+    }
+    . (Join-Path $PSScriptRoot 'modules-tests.ps1')
+    foreach ($dossierTests in @($testsParModule.Values | ForEach-Object { $_ })) {
+        $chemin = Join-Path (Join-Path $racineCoeur 'tests\unitaires') $dossierTests
+        if (Test-Path -LiteralPath $chemin) { Remove-Item -LiteralPath $chemin -Recurse -Force }
+    }
+    # Les verifications qui supposent des modules (la verification complete, les groupes du lanceur, les frontieres, la portee) ne peuvent pas tourner sans eux : elles restent dans le depot de developpement.
+    foreach ($specifique in @('tests\integration\burin', 'tests\integration\postgresql.ps1', 'tests\integration\lanceur.ps1', 'tests\integration\linux.sh', 'tests\integration\frontieres.ps1', 'tests\integration\portee.ps1', 'scripts\verifier.ps1', 'scripts\controle-coeur-seul.ps1', 'scripts\controle-frontieres.ps1', 'scripts\portee-verification.ps1')) {
+        $chemin = Join-Path $racineCoeur $specifique
+        if (Test-Path -LiteralPath $chemin) { Remove-Item -LiteralPath $chemin -Recurse -Force }
+    }
+    if ($modulesRetires.Count -gt 0) {
+        $sortieAiguillage = & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $racineCoeur 'scripts\genere-aiguillage.ps1') 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { Echec ("l'aiguillage du coeur seul n'a pas pu etre regenere : " + ($sortieAiguillage -join ' ')) }
+        # Les listes de commandes des lanceurs (un .cmd ne lit pas l'OWL) : retirer les noms des modules, sans toucher aux fins de ligne.
+        foreach ($lanceur in @('bin\ebony.cmd', 'bin\ebony')) {
+            $fichierLanceur = Join-Path $racineCoeur $lanceur
+            $texte = [IO.File]::ReadAllText($fichierLanceur, (New-Object Text.UTF8Encoding($false)))
+            $nouveau = [regex]::Replace($texte, '(?m)^(for (?:%%C|C) in \(?)([a-z ]+)(\)?[; ].*)$', {
+                param($m)
+                $noms = @($m.Groups[2].Value -split ' ' | Where-Object { $_ -ne '' -and ($commandesRetirees -notcontains $_) })
+                return $m.Groups[1].Value + ($noms -join ' ') + $m.Groups[3].Value
+            })
+            if ($nouveau -ne $texte) { [IO.File]::WriteAllText($fichierLanceur, $nouveau, (New-Object Text.UTF8Encoding($false))) }
+        }
+    }
+    Write-Host ("Coeur seul : modules retires : " + ($modulesRetires -join ', ') + " ; commandes retirees : " + ($commandesRetirees -join ', '))
+}
 
 # Aucun .md dans l'instantane, sauf README.md et ROADMAP.md a la racine, la page d'accueil du site (docs/index.md) et les guides d'usage de docs/guides/ (README de dossiers et notes de version restent dans le depot de developpement).
 $racineInstantane = $destinationComplete.TrimEnd('\', '/')

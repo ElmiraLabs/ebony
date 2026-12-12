@@ -1,8 +1,6 @@
-// Tests de cEbMiseAJourBibliotheque (« ebony upgrade ») avec un faux disque : l'alignement d'un projet sur l'ebony installé (bibliothèque ET minimum d'ebony.conf), chaque refus avec son code,
-// et la preuve que RIEN n'est écrit ni supprimé quand l'opération est refusée.
+// Tests de cEbMiseAJourBibliotheque (« ebony upgrade ») avec un faux disque : alignement du projet, refus avec leur code, rien écrit ni supprimé.
 
-// Un disque où ebony est installé dans D:\ebony (bibliothèque : 3 fichiers, version sInstallee) et où l'utilisateur est dans le projet C:\Projets\mon-app, dont ebony.conf demande au moins sMinimum.
-// ebony/ n'existe pas : chaque scénario le crée comme il l'entend.
+// Un disque où ebony est installé dans D:\ebony et où l'utilisateur est dans C:\Projets\mon-app ; ebony/ n'existe pas.
 PROCEDURE EbTestDisqueMaj(sMinimum est une chaîne, sInstallee est une chaîne) : cEbSystemeFichiersFictif
 	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
 	oDisque.DefinitInstallation("D:\ebony")

@@ -1,7 +1,6 @@
-// Tests des méthodes de cEbBibliothequeInstallee qui servent « ebony add » : quels modules sont installés, de quoi dépend l'un d'eux, ce qui empêcherait de le copier sans rien écraser, et sa copie seule. Faux disque.
+// Tests des méthodes de cEbBibliothequeInstallee qui servent « ebony add », avec un faux disque.
 
-// Un disque où ebony est installé dans D:\ebony avec trois modules : core, burin (donnees/ et son manifeste) et auth (auth/ et son manifeste, qui dépend de burin).
-// Le projet C:\Projets\mon-app a un dossier ebony/ qui ne contient que la bibliothèque du cœur.
+// Un disque où ebony est installé dans D:\ebony avec core, burin et auth ; le projet a un ebony/ qui ne contient que le cœur.
 PROCEDURE EbTestDisqueAjout() : cEbSystemeFichiersFictif
 	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
 	oDisque.DefinitInstallation("D:\ebony")

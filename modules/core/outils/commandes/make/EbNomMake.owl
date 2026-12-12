@@ -1,0 +1,80 @@
+// Ce que les sous-commandes « make » du cœur fabriquent d'un mot libre de l'utilisateur, et la lecture de leurs arguments. Fonctions pures.
+// Le mot de l'utilisateur ne devient jamais tel quel un identifiant OWL : chaque identifiant porte un préfixe de nature.
+EbNomMake est une CollectionDeProcédures
+
+	// Les mots du nom écrit par l'utilisateur : sans accent, en minuscules, coupés à chaque caractère qui n'est ni lettre ni chiffre.
+	PROCEDURE EbMotsDuNomMake(tabArgs est un tableau de chaînes) : tableau de chaînes
+		sNom est une chaîne = ""
+		POUR TOUT sArg DE tabArgs
+			sNom += " " + sArg
+		FIN
+		sBrut  est une chaîne = Minuscule(sNom)
+		sAscii est une chaîne = ""
+		POUR i = 1 À Taille(sBrut)
+			sCar  est une chaîne = Milieu(sBrut, i, 1)
+			nCode est un entier  = Asc(sCar)
+			SI (nCode >= 97 ET nCode <= 122) OU (nCode >= 48 ET nCode <= 57) ALORS
+				sAscii += sCar
+			SINON
+				sPlain est une chaîne = EbSansAccent(sCar)
+				SI sPlain <> sCar ALORS
+					sAscii += sPlain
+				SINON
+					sAscii += "-"
+				FIN
+			FIN
+		FIN
+		tabMots    est un tableau de chaînes = ChaîneDécoupe(sAscii, "-")
+		tabRetenus est un tableau de chaînes
+		POUR TOUT sMot DE tabMots
+			SI sMot <> "" ALORS
+				TableauAjoute(tabRetenus, sMot)
+			FIN
+		FIN
+		RENVOYER tabRetenus
+	FIN
+
+	// Les mots avec une majuscule initiale, collés : [bon, de, commande] → BonDeCommande.
+	PROCEDURE EbPascalMake(tabMots est un tableau de chaînes) : chaîne
+		sRes est une chaîne = ""
+		POUR TOUT sMot DE tabMots
+			sRes += Majuscule(Gauche(sMot, 1)) + Droite(sMot, Taille(sMot) - 1)
+		FIN
+		RENVOYER sRes
+	FIN
+
+	// Les mots reliés par un tiret (bon-de-commande), sans pluriel : un point de départ que l'utilisateur change.
+	PROCEDURE EbSegmentMake(tabMots est un tableau de chaînes) : chaîne
+		sRes est une chaîne = ""
+		POUR TOUT sMot DE tabMots
+			SI sRes <> "" ALORS
+				sRes += "-"
+			FIN
+			sRes += sMot
+		FIN
+		RENVOYER sRes
+	FIN
+
+	// Les mots du nom, sans les options. Une option inconnue (deux tirets) lève (25) ; seules --json et --dry-run existent.
+	PROCEDURE EbNomDemandeMake(tabArgs est un tableau de chaînes, sSousCommande est une chaîne) : tableau de chaînes
+		tabNom           est un tableau de chaînes
+		bSousCommandeVue est un booléen            = Faux
+		POUR i = 1 À tabArgs..Occurrence
+			sArg est une chaîne = tabArgs[i]
+			SI Gauche(sArg, 2) = "--" ALORS
+				SI sArg <> "--json" ET sArg <> "--dry-run" ALORS
+					ExceptionDéclenche(25, "Option inconnue : " + sArg + ". Options de « make " + sSousCommande + " » : --dry-run, --json. Exemple : ebony make " + sSousCommande + " Client")
+				FIN
+			SINON
+				SI Gauche(sArg, 1) <> "-" ET Gauche(sArg, 1) <> "/" ALORS
+					SI bSousCommandeVue ALORS
+						TableauAjoute(tabNom, sArg)
+					SINON
+						bSousCommandeVue = Vrai
+					FIN
+				FIN
+			FIN
+		FIN
+		RENVOYER tabNom
+	FIN
+FIN

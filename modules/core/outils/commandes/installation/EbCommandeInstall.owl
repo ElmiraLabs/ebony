@@ -1,15 +1,72 @@
 EbCommandeInstall est une CollectionDeProcédures
 
-	// Racine de composition de « install » : installe ebony dans le dossier des programmes de l'utilisateur. L'ajout au PATH est fait ensuite par le lanceur (bin\ebony.cmd), qui sait
-	// modifier l'environnement ; OWL, lui, ne le peut pas. Une erreur est une exception (codes 22, 40 à 43), donc code de sortie 1 (70 sans le lanceur) et le lanceur ne touche pas au PATH.
+	// Installe ebony pour l'utilisateur : depuis ebony.exe, ou avec le lanceur en copiant bin, src et modules.
+	// Inscrit ensuite ebony dans le PATH. Une erreur est une exception : code de sortie 1.
 	PROCEDURE EbExecuteInstall()
-		oSysteme      est un cEbSystemeFichiersReel
+		oSysteme est un cEbSystemeFichiersReel
+		SI oSysteme.CheminExecutable() <> "" ALORS
+			EbInstalleDepuisExecutable(oSysteme)
+			RENVOYER
+		FIN
+		oVariables    est un cEbVariablesUtilisateurReel
 		oInstallation est un cEbInstallationEbony(oSysteme, oSysteme)
-		oInstalle     est un cEbEbonyInstalle                         = oInstallation.Execute()
+		oInstalle     est un cEbEbonyInstalle <- oInstallation.Execute()
 		SI oInstalle.DejaInstalle() ALORS
 			Trace("ebony " + oInstalle.Version() + " est déjà installé : " + oInstalle.Racine() + ". Rien n'a été copié.")
 		SINON
 			Trace("ebony " + oInstalle.Version() + " installé : " + oInstalle.Racine() + ".")
 		FIN
+		// Idempotent : le PATH est aussi mis à jour quand la version était déjà installée.
+		oInscription est un cEbInscriptionPath(oVariables, SysVariableEnvironnement("EBONY_PATH_VAR", "Path"))
+		// Le PATH reçoit le nom long du dossier des programmes, jamais le nom court 8.3.
+		sBaseLongue est une chaîne = EbJointChemin(oSysteme.DossierProgrammesLong(), "ebony")
+		sBinLongue  est une chaîne = EbJointChemin(EbJointChemin(sBaseLongue, oInstalle.Version()), "bin")
+		Trace(oInscription.Ajoute(sBinLongue, sBaseLongue))
+	FIN
+
+	// Installe depuis ebony.exe : télécharge le zip s'il manque, s'installe, puis met à jour le PATH
+	// et « Applications installées » (clé EBONY_APPS_CLE pour les tests). Idempotent.
+	PROCEDURE EbInstalleDepuisExecutable(oSysteme est un cEbSystemeFichiersReel)
+		oVariables est un cEbVariablesUtilisateurReel
+		oApps      est un cEbApplicationsInstalleesReelles(SysVariableEnvironnement("EBONY_APPS_CLE", "Ebony"))
+		sVersion   est une chaîne                                                                               = ""
+		sRacine    est une chaîne                                                                               = ""
+		bDeja      est un booléen                                                                               = Faux
+		SI oSysteme.DossierInstallation() <> "" ALORS
+			// Déjà dans une installation : rien à copier.
+			oInstallee est un cEbBibliothequeInstallee(oSysteme)
+			sVersion = oInstallee.Version()
+			sRacine  = oSysteme.DossierInstallation()
+			bDeja    = Vrai
+		SINON
+			oArchives     est un cEbArchivesReelles
+			oInstallation est un cEbInstallationExecutable(oSysteme, oSysteme, oArchives)
+			// Sans zip à côté de l'exécutable, on le télécharge (EBONY_URL_BASE donne une autre adresse).
+			SI PAS oInstallation.ADejaUnZip() ALORS
+				sAdresse est une chaîne = SysVariableEnvironnement("EBONY_URL_BASE", "https://github.com/ElmiraLabs/ebony/releases/latest/download")
+				Trace("Téléchargement des données d'ebony depuis " + sAdresse + "…")
+				oReseau       est un cEbTelechargementReel
+				oTelechargeur est un cEbTelechargementDonnees(oReseau, oSysteme)
+				sTelechargee  est une chaîne                                     = oTelechargeur.Execute(sAdresse, EbParentChemin(oSysteme.CheminExecutable()))
+				Trace("Données d'ebony " + sTelechargee + " téléchargées à côté de l'exécutable.")
+			FIN
+			oInstalle est un cEbEbonyInstalle <- oInstallation.Execute()
+			sVersion = oInstalle.Version()
+			sRacine  = oInstalle.Racine()
+			bDeja    = oInstalle.DejaInstalle()
+		FIN
+		SI bDeja ALORS
+			Trace("ebony " + sVersion + " est déjà installé : " + sRacine + ". Rien n'a été copié.")
+		SINON
+			Trace("ebony " + sVersion + " installé : " + sRacine + ".")
+		FIN
+		// Le PATH reçoit le nom long du dossier des programmes, jamais le nom court 8.3.
+		oInscription est un cEbInscriptionPath(oVariables, SysVariableEnvironnement("EBONY_PATH_VAR", "Path"))
+		sBaseLongue  est une chaîne                                                                            = EbJointChemin(oSysteme.DossierProgrammesLong(), "ebony")
+		sVersionPath est une chaîne                                                                            = EbJointChemin(sBaseLongue, sVersion)
+		Trace(oInscription.Ajoute(sVersionPath, sBaseLongue))
+		sExe est une chaîne = EbJointChemin(sVersionPath, "ebony.exe")
+		oApps.Declare("Ebony", sVersion, "ElmiraLabs", sVersionPath, Caract(34) + sExe + Caract(34) + " uninstall")
+		Trace("L'entrée « Ebony » de « Applications installées » est à jour.")
 	FIN
 FIN

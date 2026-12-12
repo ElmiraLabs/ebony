@@ -1,0 +1,31 @@
+// Les procédures que le service généré appelle pour passer d'une requête native au contexte du noyau.
+// Elles s'appellent sans le nom de la Collection (un appel qualifié échoue depuis un service).
+EbPorteHttp est une CollectionDeProcédures
+
+	// Construit le contexte d'une requête native ; les noms d'en-têtes sont rangés en minuscules.
+	PROCEDURE EbPorteContexte(sMethode est une chaîne, tSeg est un tableau de chaînes, sCorps est une chaîne, sChemin est une chaîne, tEntetesNatifs est un tableau associatif) : cEbContexte
+		tEnt est un tableau associatif
+		POUR TOUT sValeur, sNom DE tEntetesNatifs
+			tEnt[Minuscule(sNom)] = sValeur
+		FIN
+		oCtx est un cEbContexte(sMethode, tSeg, sCorps, sChemin, tEnt)
+		RENVOYER oCtx
+	FIN
+
+	// À appeler en tête du fichier de routes : repart d'un routeur vide et branche le journal.
+	PROCEDURE EbPorteInitialise()
+		cEbRouteur.Remet()
+		cEbRouteur.Rapporte(EbPorteRapporte)
+	FIN
+
+	// Journalise une erreur du serveur (500 et plus) ; sans application posée, n'écrit rien.
+	PROCEDURE EbPorteRapporte(oC est un cEbContexte, nCode est un entier, sMessage est une chaîne, sPile est une chaîne)
+		SI cEbServiceApplication.EstDefinie() ALORS
+			sLigne est une chaîne = "Erreur dans une route (code " + nCode + ", " + oC.LaMethode() + ") : " + sMessage
+			SI sPile <> "" ALORS
+				sLigne = sLigne + " | pile : " + Gauche(sPile, 300)
+			FIN
+			cEbServiceApplication.Application().Journal().Erreur(sLigne)
+		FIN
+	FIN
+FIN

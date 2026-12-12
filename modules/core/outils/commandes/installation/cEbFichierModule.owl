@@ -1,8 +1,6 @@
-// Un fichier que fournit un module (manifeste « fichiers ») : écrit par « ebony new », « ebony init » et « ebony add » dans le projet, qui en est ensuite propriétaire (par exemple config/Auth.owl). Objet valeur immuable.
-// Il peut dépendre d'une OPTION de « ebony new » (« auth » : seulement avec --auth), d'une CAPACITÉ du fournisseur du projet (un mot que le manifeste du module qui offre le fournisseur déclare : voir cEbFournisseursModule),
-// et d'une COMMANDE (« new » : seul « ebony new » l'écrit). Il porte le nom de la table des utilisateurs sous la forme {table_utilisateurs}, remplacé par Resolue().
-// Si le fichier existe déjà, deux politiques : « refuse » (défaut : conflit, rien n'est écrit, code 28) ou « conserve » (le fichier du projet est gardé et listé, jamais écrasé).
-// Il peut aussi nommer l'ÉTAPE que l'utilisateur doit faire ensuite (une commande, que « ebony add » lui dit de lancer). Seuls les dossiers config/ et database/ sont permis (voir EbFichierDuManifeste).
+// Un fichier fourni par un module (manifeste « fichiers »), écrit dans le projet, qui en devient propriétaire. Valeur immuable.
+// Il peut dépendre d'une option, d'une capacité du fournisseur ou d'une commande ; {table_utilisateurs} est remplacé par Resolue().
+// Un fichier existant est un conflit (« refuse », code 28) ou est gardé (« conserve »).
 cEbFichierModule est une Classe
 PRIVÉ
 	sModule   est une chaîne            = ""
@@ -76,7 +74,7 @@ PRIVÉ
 		RENVOYER sContenu
 	FIN
 
-	// Le même fichier, avec {table_utilisateurs} remplacé par le nom de la table des utilisateurs du projet. Objet valeur : l'original n'est pas modifié.
+	// Le même fichier, avec {table_utilisateurs} remplacé par le nom de la table des utilisateurs.
 	PROCEDURE PUBLIQUE Resolue(sTable est une chaîne) : cEbFichierModule
 		tabResolues est un tableau de chaînes
 		POUR TOUT sLigne DE :tabLignes

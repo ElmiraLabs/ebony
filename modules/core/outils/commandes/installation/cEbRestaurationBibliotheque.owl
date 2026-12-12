@@ -1,22 +1,14 @@
-// « ebony restore » : restaure le dossier ebony/ (la bibliothèque d'exécution, ignorée par git) du projet du dossier COURANT, d'après la version MINIMALE notée dans ebony.conf.
-// Typiquement après un « git clone », où ebony/ n'existe pas. Règles décidées le 2026-10-25 :
-//   - il faut un ebony.conf dans le dossier courant (pas de remontée vers les dossiers parents) ;
-//   - ebony.version est un minimum (comme « ^1.2.0 » dans un package.json) : l'ebony installé doit être au moins aussi récent ET de la même génération (EbVersionSatisfait),
-//     sinon REFUS avec explication. ebony n'a qu'une version de la bibliothèque, celle de son installation : c'est elle qui est copiée ;
-//   - ebony/ absent ou vide : copie de execution/ ; ebony/ présent dont VERSION satisfait le minimum : « déjà à jour », rien n'est écrit ;
-//     ebony/ présent mais qui ne le satisfait pas, ou sans VERSION : erreur, ebony ne supprime JAMAIS rien (OWL n'a pas de suppression récursive : à faire à la main).
-// Limites assumées : « déjà à jour » ne compare que le fichier VERSION, pas chaque fichier de la bibliothèque ; ebony/ étant ignoré par git, deux machines peuvent avoir deux versions
-// compatibles (pas de fichier de verrouillage pour l'instant).
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 30 OWL mal placé, 31 pas un projet ebony, 32 ebony.conf sans version valide, 22 installation d'ebony illisible, 33 versions différentes, 34 ebony/ existant inadapté, 35 copie interrompue.
+// « ebony restore » : restaure ebony/ du projet du dossier courant d'après la version minimale d'ebony.conf, typiquement après un « git clone ».
+// ebony/ absent ou vide est copié ; déjà conforme, il est laissé ; sinon erreur, ebony ne supprime rien.
+// Erreurs : 22, 30 à 35.
 cEbRestaurationBibliotheque est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
 	PROCEDURE PUBLIQUE Execute() : cEbBibliothequeRestauree
@@ -36,14 +28,14 @@ PRIVÉ
 		FIN
 
 		oInstallee est un cEbBibliothequeInstallee(:oSysteme)
-		// Un projet qui note ses modules ne reçoit que ceux-là ; un ebony.conf plus ancien, sans ce membre, reçoit tous ceux de l'installation.
+		// Un projet qui note ses modules ne reçoit que ceux-là ; un ebony.conf ancien reçoit tous ceux de l'installation.
 		SI EbConfDeclareModules(sTexteConf) ALORS
 			oInstallee.Choisit(EbModulesDeLaConf(sTexteConf))
 		FIN
 		oInstallee.Verifie()
 		sInstallee est une chaîne = oInstallee.Version()
 		SI PAS EbVersionSatisfait(sInstallee, sMinimum) ALORS
-			// Plus récent mais d'une autre génération : « ebony upgrade » aligne le projet. Plus ancien : upgrade refuserait aussi (il ne rétrograde jamais), il faut un ebony plus récent.
+			// Plus récent mais d'une autre génération : « upgrade » aligne ; plus ancien : il faut un ebony plus récent.
 			sConseil est une chaîne = "Alignez le projet sur la version installée avec « ebony upgrade »."
 			SI EbCompareVersions(sInstallee, sMinimum) < 0 ALORS
 				sConseil = "Installez un ebony d'au moins la version " + sMinimum + " (« ebony upgrade » ne rétrograde jamais un projet)."
@@ -61,7 +53,7 @@ PRIVÉ
 			SI :oSysteme.FichierExiste(sFichierVersion) ALORS
 				sLocale = SansEspace(Remplace(Remplace(:oSysteme.LitTexte(sFichierVersion), Caract(13), ""), Caract(10), ""))
 			FIN
-			// Deux SI imbriqués et non « ET » : OWL évalue les deux côtés de ET / OU (pas de court-circuit), et EbVersionSatisfait exige une version valide.
+			// Deux SI imbriqués : ET évalue les deux côtés et EbVersionSatisfait exige une version valide.
 			SI EbVersionValide(sLocale) ALORS
 				SI EbVersionSatisfait(sLocale, sMinimum) ALORS
 					oAJour est un cEbBibliothequeRestauree(sLocale, sDestination, Vrai)

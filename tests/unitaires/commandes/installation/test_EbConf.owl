@@ -1,5 +1,4 @@
-// Tests de EbVersionDeLaConf : la version de la bibliothèque demandée par ebony.conf, y compris pour des fichiers abîmés ou écrits à la main.
-// Les guillemets sont fabriqués avec Caract(34) : une chaîne OWL n'a pas d'échappement.
+// Tests de EbVersionDeLaConf : la version demandée par ebony.conf, y compris pour des fichiers abîmés ; les guillemets sont fabriqués avec Caract(34).
 
 // Pour fabriquer un petit JSON dans les tests : {"ebony": {"version": "<v>"}}.
 PROCEDURE EbTestConf(sVersion est une chaîne) : chaîne

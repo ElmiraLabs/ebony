@@ -1,5 +1,4 @@
-// Tests de cEbBibliothequeInstallee : la bibliothèque d'exécution de l'ebony installé, faite de celle de chaque module de l'installation (modules/<nom>/execution/), dont le contenu reproduit l'arborescence de ebony/.
-// Faux disque. Que « ebony new », « init », « restore » et « upgrade » s'en servent est prouvé par leurs propres tests et par tests/integration/lanceur.ps1.
+// Tests de cEbBibliothequeInstallee : la bibliothèque d'exécution de l'ebony installé, faite de celle de chaque module, avec un faux disque.
 
 // Un disque où ebony est installé dans D:\ebony avec ses deux modules : le cœur (VERSION 0.3.0, config\cEnv.owl) et auth (auth\EbJetons.owl).
 PROCEDURE EbTestDisqueBibliotheque() : cEbSystemeFichiersFictif
@@ -80,7 +79,7 @@ PROCEDURE scenario_coeur_absent_refuse_avant_d_ecrire()
 	dbgVérifieFaux(oDisque.DossierExiste("C:\Projets\mon-app\ebony"), "ebony/ n'a pas été créé")
 FIN
 
-// Les modules sont découverts dans modules/ : le cœur d'abord, puis chaque dossier qui a un execution/, par ordre alphabétique. Un dossier sans execution/ (outils seuls) et un fichier ne sont pas des modules.
+// Les modules sont découverts dans modules/ : le cœur d'abord, puis chaque dossier qui a un execution/, par ordre alphabétique.
 PROCEDURE scenario_modules_decouverts()
 	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueBibliotheque()
 	oDisque.CreeDossier("D:\ebony\modules\zeta\execution")
@@ -151,15 +150,15 @@ PROCEDURE scenario_manifeste_illisible_refuse()
 	dbgVérifieEgalité(sRes, "22", "code 22")
 FIN
 
-// Le manifeste est dans execution/ : il est donc copié avec la bibliothèque et le projet l'a dans ebony/modules/<nom>.json.
+// Le manifeste est dans execution/ : il est copié avec la bibliothèque, vers ebony/modules/<nom>.json, et doit être du JSON valide.
 PROCEDURE scenario_le_manifeste_est_copie_dans_le_projet()
 	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueBibliotheque()
 	oDisque.CreeDossier("D:\ebony\modules\auth\execution\modules")
-	oDisque.EcritTexte("D:\ebony\modules\auth\execution\modules\auth.json", "manifeste")
+	oDisque.EcritTexte("D:\ebony\modules\auth\execution\modules\auth.json", `{ "nom": "auth" }`)
 	oDisque.CreeDossier("C:\Projets\mon-app")
 	oInstallee est un cEbBibliothequeInstallee(oDisque)
 	oInstallee.Copie(oDisque, "C:\Projets\mon-app\ebony")
-	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\mon-app\ebony\modules\auth.json"), "manifeste", "ebony/modules/auth.json")
+	dbgVérifieEgalité(oDisque.LitTexte("C:\Projets\mon-app\ebony\modules\auth.json"), `{ "nom": "auth" }`, "ebony/modules/auth.json")
 FIN
 
 // Les fichiers déclarés par les manifestes des modules sont lus (module du dossier, chemin, capacité, étape) ; sans manifeste, aucun.
@@ -295,7 +294,7 @@ PROCEDURE scenario_modules_dependances_cycle_sans_boucle()
 	dbgVérifieEgalité(EbListeVirgules(oInstallee.ModulesDependancesDAbord()), "core, auth, burin", "le cycle est rendu dans l'ordre de Modules(), sans boucle")
 FIN
 
-// Les fournisseurs de l'installation : ceux que le manifeste d'un module déclare, quel que soit le choix du projet (un projet slim ne retient pas burin, mais --base de « add » doit quand même les connaître).
+// Les fournisseurs de l'installation sont ceux que les manifestes déclarent, quel que soit le choix du projet.
 PROCEDURE scenario_fournisseurs_de_l_installation()
 	oDisque    est un cEbSystemeFichiersFictif          = EbTestDisqueKitsBibliotheque()
 	oInstallee est un cEbBibliothequeInstallee(oDisque)

@@ -1,5 +1,4 @@
-// Tests de EbDossierProjet, EbIdentifiantProjet, EbVerifieNomProjet et EbSansAccent : du nom libre au dossier et à l'identifiant OWL.
-// Les accents sont écrits avec Caract(code) pour ne pas dépendre de l'encodage de ce fichier de test.
+// Tests de EbDossierProjet, EbIdentifiantProjet, EbVerifieNomProjet et EbSansAccent ; les accents sont écrits avec Caract(code).
 
 // Un nom déjà propre devient tel quel le dossier.
 PROCEDURE scenario_nom_deja_propre()
@@ -51,8 +50,7 @@ PROCEDURE scenario_majuscules_hors_latin1()
 	dbgVérifieEgalité(EbDossierProjet(Caract(229) + "rhus"), "arhus", "å")
 FIN
 
-// Lettres à cas particulier, directement : ligature néerlandaise ĳ, eth, s long (dernier code de la table), thorn, ß, ligatures œ et æ dans les deux casses.
-// EbSansAccent est appelée sur le caractère tel quel : le Minuscule de EbDossierProjet n'a pas à les convertir d'abord.
+// Lettres à cas particulier : ligature ĳ, eth, s long, thorn, ß, ligatures œ et æ dans les deux casses.
 PROCEDURE scenario_lettres_a_cas_particulier()
 	dbgVérifieEgalité(EbSansAccent(Caract(306)), "ij", "Ĳ")
 	dbgVérifieEgalité(EbSansAccent(Caract(307)), "ij", "ĳ")

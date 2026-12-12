@@ -6,7 +6,6 @@
 # L'archive est faite avec "git archive" A PARTIR D'UN COMMIT, pas du dossier de travail : elle ne contient jamais un fichier non suivi ni une modification non commitee,
 # et refaite depuis le meme commit elle donne les memes octets (la date des fichiers est celle du commit). Le numero de version est celui de modules/core/execution/VERSION DANS CE COMMIT.
 # Le contenu est celui du manifeste d'ebony (modules/core/outils/commandes/installation/EbManifeste.owl, lu dans le meme commit) : si le manifeste change, l'archive suit.
-# Elle contient aussi .commandes (dossier FACULTATIF du manifeste) : un point d'entree reduit par commande, genere par scripts\construit-entrees.ps1 (doctor, new... en 1 a 7 s au lieu de 25).
 # Sortie : ebony-<version>.zip et ebony-<version>.tar.gz (celui de Linux), chacun avec son .sha256 (une ligne "<somme>  <nom>", lisible par sha256sum). Code de sortie 0 si tout est bon, 1 sinon.
 # -NomsFixes : ecrit aussi ebony.zip et ebony.tar.gz (memes octets, leur .sha256 porte le nom fixe) : les noms que lisent install.ps1 et install.sh sous releases/latest/download/.
 # Le .zip est reproductible (memes octets depuis le meme commit) ; le .tar.gz ne l'est pas (gzip y met la date, tar.exe la date des fichiers extraits).
@@ -48,7 +47,6 @@ function Lit-ListeManifeste([string]$NomProcedure) {
 }
 $dossiers = Lit-ListeManifeste 'EbDossiersAInstaller'
 $fichiers = Lit-ListeManifeste 'EbFichiersAInstaller'
-$facultatifs = Lit-ListeManifeste 'EbDossiersFacultatifs'
 $chemins = @($dossiers) + @($fichiers)
 
 $nom = 'ebony-' + $version
@@ -65,42 +63,11 @@ if ($differences.Count -gt 0) { Write-Host ("ATTENTION : " + $differences.Count 
 
 $null = ExecuteGit (@('archive', '--format=zip', ('--prefix=' + $prefixe), '-o', $zip, $commit, '--') + $chemins)
 
-# Points d'entree reduits par commande (dossier facultatif du manifeste, .commandes) : generes a partir de l'archive extraite, donc du COMMIT, puis ajoutes au zip.
-# Chaque entree a la date du commit et les entrees sont triees : refaite depuis le meme commit, l'archive donne les memes octets. Le generateur utilise est celui du commit.
-$horodatageCommit = [DateTimeOffset]::Parse(((ExecuteGit @('show', '-s', '--format=%cI', $commit)) | Select-Object -First 1).Trim())
+# Extraction du zip : sert a fabriquer le .tar.gz (meme arbre) et a le controler.
 $dossierExtraction = Join-Path ([IO.Path]::GetTempPath()) ('ebony_archive_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $dossierExtraction | Out-Null
 try {
     Expand-Archive -LiteralPath $zip -DestinationPath $dossierExtraction
-    $racineExtraite = Join-Path $dossierExtraction $nom
-    # Le generateur du COMMIT (pas celui du dossier de travail) : l'archive d'un commit doit etre faite avec les scripts de ce commit (l'archive, elle, n'embarque pas scripts\).
-    $dossierGenerateur = Join-Path $dossierExtraction '_generateur'
-    New-Item -ItemType Directory -Path $dossierGenerateur | Out-Null
-    foreach ($nomScript in @('construit-entrees.ps1', 'commandes-ebony.ps1')) {
-        $texteScript = (ExecuteGit @('show', ($commit + ':scripts/' + $nomScript))) -join "`n"
-        [IO.File]::WriteAllText((Join-Path $dossierGenerateur $nomScript), ($texteScript + "`n"), (New-Object Text.UTF8Encoding($false)))
-    }
-    $generateurDuCommit = Join-Path $dossierGenerateur 'construit-entrees.ps1'
-    & powershell.exe -NoProfile -File $generateurDuCommit -Racine $racineExtraite | Out-Host
-    if ($LASTEXITCODE -ne 0) { Echec "scripts\construit-entrees.ps1 a echoue" }
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $dossierEntrees = Join-Path $racineExtraite '.commandes'
-    $prefixeEntrees = $dossierEntrees + '\'
-    $fichiersEntrees = @(Get-ChildItem -LiteralPath $dossierEntrees -Recurse -File | ForEach-Object { $_.FullName.Substring($prefixeEntrees.Length) })
-    [Array]::Sort($fichiersEntrees, [StringComparer]::Ordinal)
-    $archiveEnMiseAJour = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Update)
-    try {
-        foreach ($cheminRelatif in $fichiersEntrees) {
-            $nomEntree = $prefixe + '.commandes/' + $cheminRelatif.Replace('\', '/')
-            $entreeCreee = $archiveEnMiseAJour.CreateEntry($nomEntree, [System.IO.Compression.CompressionLevel]::Optimal)
-            $entreeCreee.LastWriteTime = $horodatageCommit
-            $fluxEcriture = $entreeCreee.Open()
-            $octetsFichier = [IO.File]::ReadAllBytes((Join-Path $dossierEntrees $cheminRelatif))
-            $fluxEcriture.Write($octetsFichier, 0, $octetsFichier.Length)
-            $fluxEcriture.Dispose()
-        }
-    } finally { $archiveEnMiseAJour.Dispose() }
 
     # L'archive de Linux : le meme arbre, en .tar.gz (tar.exe est fourni avec Windows 10 et 11). Sans dependance a unzip cote Linux ; le bit d'execution n'y est pas fiable : install.sh refait chmod +x.
     $tgz = Join-Path $Sortie ($nom + '.tar.gz')
@@ -114,7 +81,7 @@ try {
     $listeTar = @(& tar.exe -tzf $tgz 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -ne '' })
     $horsTar = @($listeTar | Where-Object { -not $_.StartsWith($prefixe) })
     if ($horsTar.Count -gt 0) { Echec ("entrees du .tar.gz hors de " + $prefixe + " : " + (($horsTar | Select-Object -First 3) -join ', ')) }
-    foreach ($attenduTar in @(($prefixe + 'bin/ebony'), ($prefixe + 'modules/core/execution/VERSION'), ($prefixe + '.commandes/doctor/ebony.owl'))) { if ($listeTar -notcontains $attenduTar) { Echec ("le .tar.gz ne contient pas " + $attenduTar) } }
+    foreach ($attenduTar in @(($prefixe + 'bin/ebony'), ($prefixe + 'modules/core/execution/VERSION'))) { if ($listeTar -notcontains $attenduTar) { Echec ("le .tar.gz ne contient pas " + $attenduTar) } }
     $dossierControleTar = Join-Path $dossierExtraction '_controle_tar'
     New-Item -ItemType Directory -Path $dossierControleTar | Out-Null
     $null = & tar.exe -C $dossierControleTar -xzf $tgz ($prefixe + 'bin/ebony') ($prefixe + 'modules/core/execution/VERSION') 2>&1
@@ -132,7 +99,7 @@ try {
     $hors = @($entrees | Where-Object { -not $_.StartsWith($prefixe) })
     if ($hors.Count -gt 0) { Echec ("entrees hors de " + $prefixe + " : " + ($hors | Select-Object -First 3) -join ', ') }
     $racines = @($entrees | ForEach-Object { $_.Substring($prefixe.Length).Split('/')[0] } | Sort-Object -Unique)
-    $attendu = @((@($chemins) + @($facultatifs)) | Sort-Object -Unique)
+    $attendu = @(@($chemins) | Sort-Object -Unique)
     if (($racines -join ',') -ne ($attendu -join ',')) { Echec ("contenu different du manifeste. Obtenu : " + ($racines -join ', ') + " ; attendu : " + ($attendu -join ', ')) }
     $versionDansZip = $null
     $entreeVersion = $archive.GetEntry($prefixe + 'modules/core/execution/VERSION')

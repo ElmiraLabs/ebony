@@ -1,6 +1,4 @@
-// Les fournisseurs qu'un module offre à l'application (manifeste « fournisseurs »), tels que le cœur les lit : les valeurs permises de l'option --base, celle qu'on prend sans option, et les CAPACITÉS de chacun
-// (une capacité est un mot du manifeste, par exemple ce qui permet d'écrire certains fichiers du module : le cœur ne sait pas ce qu'elle veut dire, il compare le mot d'un fichier à la liste du fournisseur du projet). Objet valeur immuable.
-// Le cœur ne connaît AUCUN nom de fournisseur ni de capacité : il compare ce que l'utilisateur a écrit à cette liste, fournie par le module (modules/<nom>/execution/modules/<nom>.json). Un module sans « fournisseurs » n'en offre aucun.
+// Les fournisseurs qu'un module offre (manifeste « fournisseurs ») : les valeurs de --base, le défaut et les capacités de chacun. Valeur immuable.
 cEbFournisseursModule est une Classe
 PRIVÉ
 	tabValeurs         est un tableau de chaînes
@@ -8,7 +6,7 @@ PRIVÉ
 	tabNomsCapacites   est un tableau de chaînes
 	tabListesCapacites est un tableau de chaînes
 
-	// nomsCapacites et listesCapacites vont par paire : la liste de rang i est celle de la capacité de rang i, écrite « a|b|c » (les noms de fournisseurs n'ont jamais de « | »).
+	// nomsCapacites et listesCapacites vont par paire ; chaque liste s'écrit « a|b|c ».
 	PROCEDURE Constructeur(valeurs est un tableau de chaînes, Defaut est une chaîne, nomsCapacites est un tableau de chaînes, listesCapacites est un tableau de chaînes)
 		POUR TOUT sValeur DE valeurs
 			TableauAjoute(:tabValeurs, sValeur)
@@ -49,7 +47,7 @@ PRIVÉ
 		RENVOYER :sDefaut
 	FIN
 
-	// Vrai si ce fournisseur offre cette capacité. Faux pour un fournisseur vide ou inconnu, et pour une capacité que personne ne déclare.
+	// Vrai si ce fournisseur offre cette capacité ; faux pour un fournisseur vide ou inconnu.
 	PROCEDURE PUBLIQUE Offre(sCapacite est une chaîne, sFournisseur est une chaîne) : booléen
 		bOffre est un booléen = Faux
 		SI sFournisseur = "" ALORS

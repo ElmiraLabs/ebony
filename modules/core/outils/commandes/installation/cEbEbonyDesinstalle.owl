@@ -1,5 +1,4 @@
-// Résultat de « ebony uninstall » côté OWL : où ebony est installé et s'il l'est. Objet valeur immuable, rempli par le constructeur.
-// OWL ne supprime rien lui-même : il annonce, puis le lanceur (bin\ebony.cmd) retire ebony du PATH et supprime les versions installées.
+// Résultat de « ebony uninstall » côté OWL : où ebony est installé et s'il l'est. Valeur immuable.
 cEbEbonyDesinstalle est une Classe
 PRIVÉ
 	sBase    est une chaîne = ""
@@ -15,7 +14,7 @@ PRIVÉ
 		RENVOYER :sBase
 	FIN
 
-	// Vrai si ce dossier existe. Faux : il n'y a rien à supprimer, mais le lanceur retire quand même du PATH une entrée d'ebony restée orpheline.
+	// Vrai si ce dossier existe ; faux : rien à supprimer, mais une entrée de PATH orpheline est retirée.
 	PROCEDURE PUBLIQUE Present() : booléen
 		RENVOYER :bPresent
 	FIN

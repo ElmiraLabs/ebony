@@ -1,0 +1,76 @@
+// Supprime les versions d'ebony installées, depuis ebony.exe, par un PowerShell détaché.
+// Il attend la fin de l'exécutable puis lance bin\ebony-supprime.ps1. Erreur : code 48, rien n'est supprimé.
+cEbSuppressionDetachee est une Classe
+PRIVÉ
+	oProgrammes est un iEbProgrammes
+	oSysteme    est un iEbSystemeFichiers
+
+	PROCEDURE Constructeur(programmes est un iEbProgrammes, systeme est un iEbSystemeFichiers)
+		:oProgrammes <- programmes
+		:oSysteme <- systeme
+	FIN
+
+	// Le script de suppression de l'installation qui s'exécute, sinon d'une version installée sous la base.
+	PROCEDURE PRIVÉE TrouveScript(sBase est une chaîne) : chaîne
+		sRacine est une chaîne = :oSysteme.DossierInstallation()
+		SI sRacine <> "" ALORS
+			sCandidat est une chaîne = EbJointChemin(EbJointChemin(sRacine, "bin"), "ebony-supprime.ps1")
+			SI :oSysteme.FichierExiste(sCandidat) ALORS
+				RENVOYER sCandidat
+			FIN
+		FIN
+		POUR TOUT sVersion DE :oSysteme.ListeDossiers(sBase)
+			sDossier est une chaîne = EbJointChemin(sBase, sVersion)
+			sAutre   est une chaîne = EbJointChemin(EbJointChemin(sDossier, "bin"), "ebony-supprime.ps1")
+			SI :oSysteme.FichierExiste(EbJointChemin(sDossier, EbMarqueurInstallation())) ET :oSysteme.FichierExiste(sAutre) ALORS
+				RENVOYER sAutre
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	// Entoure le chemin d'apostrophes doublées, pour la commande PowerShell.
+	PROCEDURE PRIVÉE Cite(sChemin est une chaîne) : chaîne
+		RENVOYER "''" + Remplace(EbNormaliseChemin(sChemin), "/", "\") + "''"
+	FIN
+
+	PROCEDURE PRIVÉE Refuse(sRaison est une chaîne)
+		ExceptionDéclenche(48, "Les fichiers d'ebony n'ont PAS été supprimés : " + sRaison)
+	FIN
+
+	// Lance la suppression détachée des versions installées sous sBase et rend le message à afficher.
+	PROCEDURE PUBLIQUE Lance(sBase est une chaîne) : chaîne
+		sScript est une chaîne = :TrouveScript(sBase)
+		SI sScript = "" ALORS
+			:Refuse("le script bin\ebony-supprime.ps1 est introuvable (ni dans l'installation qui s'exécute, ni dans une version installée sous " + sBase + "). Supprimez le dossier " + sBase + " à la main.")
+		FIN
+		sExe est une chaîne = :oSysteme.CheminExecutable()
+		POUR TOUT sTexte DE[sScript, sBase, sExe]
+			SI EbContientNonAscii(sTexte) ALORS
+				:Refuse("un chemin contient un caractère non ASCII (accent…) : " + sTexte + ". Supprimez le dossier " + sBase + " à la main.")
+			FIN
+			SI Position(sTexte, "'") > 0 ALORS
+				:Refuse("un chemin contient une apostrophe : " + sTexte + ". Supprimez le dossier " + sBase + " à la main.")
+			FIN
+		FIN
+		sPowerShell est une chaîne = :oProgrammes.Trouve("powershell")
+		SI sPowerShell = "" ALORS
+			:Refuse("PowerShell est introuvable. Supprimez le dossier " + sBase + " à la main.")
+		FIN
+
+		// Le PowerShell détaché attend que l'exécutable soit libre, puis lance le script.
+		sInterne est une chaîne = ""
+		SI sExe <> "" ALORS
+			sInterne = "for($i=0;$i -lt 100;$i++){ try { [IO.File]::Open(" + :Cite(sExe) + ",''Open'',''ReadWrite'',''None'').Close(); break } catch { Start-Sleep -Milliseconds 300 } }; "
+		FIN
+		sInterne = sInterne + "& " + :Cite(sScript) + " -Base " + :Cite(sBase)
+		sExterne     est une chaîne            = "Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','" + sInterne + "'"
+		tabArguments est un tableau de chaînes = ["-NoProfile", "-NonInteractive", "-Command", sExterne]
+
+		oResultat est un cEbResultatProgramme <- :oProgrammes.Lance(sPowerShell, tabArguments)
+		SI PAS oResultat.Succes() ALORS
+			:Refuse("PowerShell n'a pas pu être lancé (code " + oResultat.Code() + ") : " + SansEspace(oResultat.SortieErreur()) + ". Supprimez le dossier " + sBase + " à la main.")
+		FIN
+		RENVOYER "La suppression des fichiers d'ebony continue en arrière-plan (quelques secondes) : " + EbNormaliseChemin(sBase)
+	FIN
+FIN

@@ -1,82 +1,52 @@
 # Déployer une application
 
-Ebony n'a pas de commande de déploiement : une application est un projet OWL ordinaire. Vous la lancez avec `owl serve`, ou vous la compilez en un binaire autonome avec `owl-build`.
+Ebony n'a pas de commande de déploiement : une application est un projet OWL ordinaire, que l'on lance avec `owl serve`. Ce guide dit ce dont le service a besoin sur un serveur, et donne l'exemple d'une unité systemd sous Linux.
 
-Ce guide suit le cas d'une application Ebony sous Linux avec systemd et SQLite. Il indique aussi ce qui n'est pas couvert.
+> Les versions prises en charge sont dans la [compatibilité](compatibilite.md).
 
-> Testé sous Ubuntu 26.04 (WSL 2), avec SQLite. Versions prises en charge : voir la [compatibilité](/guides/compatibilite).
+## Ce qu'il faut sur le serveur
 
-## Deux façons de lancer l'application
-
-| Voie | Ce qu'il faut sur le serveur | Quand la choisir |
-|---|---|---|
-| **Un binaire autonome** (`owl-build`) | le binaire et ses fichiers de configuration, rien d'autre | un serveur sans OWL ni Ebony |
-| **Les sources** avec `owl serve` | OWL (voir la [compatibilité](/guides/compatibilite)) et le dossier du projet (avec son `ebony/`) | un serveur où vous voulez relancer `ebony migrate` sur place |
-
-Le binaire est le plus simple à poser. Les sources permettent de migrer la base directement sur le serveur.
-
-## Produire le binaire
-
-Depuis une machine qui a `owl-build` et le projet complet :
-
-```sh
-owl-build . -o boutique                         # la plateforme de la machine
-owl-build . -o boutique --target linux-x86_64   # un binaire Linux, depuis Windows aussi
-```
-
-Le résultat est dans `exe/<cible>/`. Un binaire pèse environ 100 Mo ; le premier build est plus long, car OWL extrait alors sa chaîne de compilation. `owl-build --prepare` fait cette extraction à l'avance, sur une machine de construction.
-
-Le dossier `ebony/` (la bibliothèque) n'est pas versionné : sur une machine qui vient de cloner le projet, lancez `ebony restore` **avant** `owl-build` (voir l'[installation](installation.md)).
-
-**Le binaire n'embarque pas la configuration.** Les fichiers décrits ci-dessous doivent se trouver à côté de lui.
+- **OWL**, dans la version de référence.
+- **Le dossier du projet**, avec son dossier `ebony/` (la bibliothèque d'exécution). `ebony/` n'est pas versionné : sur une machine qui vient de cloner le projet, lancez `ebony restore` (Ebony doit donc y être installé : voir l'[installation](installation.md)), ou copiez le dossier `ebony/` d'une machine qui l'a.
+- **Les fichiers de configuration**, s'il y en a : un projet neuf n'en a pas (voir la [configuration](configuration.md)). S'ils existent, ils doivent être à leur place dans le dossier du projet (voir ci-dessous).
 
 ## Le dossier de travail
 
-Le service lit sa configuration et sa base **relativement au dossier de travail** (voir la [configuration](configuration.md)). Pour SQLite, un dossier de production minimal ressemble à ceci :
+Le service lit sa configuration **relativement au dossier de travail** (voir la [configuration](configuration.md)) :
 
 ```text
-boutique              le binaire (ou le projet, pour la voie des sources)
-.env                  la configuration, sans secret
-.env.secrets          les secrets
-config/env.json       le schéma de la configuration
-storage/app.db        la base
+<dossier du projet>/projet.owl
+<dossier du projet>/.env             la configuration, sans secret (facultatif)
+<dossier du projet>/.env.secrets     les secrets (facultatif)
+<dossier du projet>/config/env.json  le schéma de la configuration (facultatif)
 ```
 
-Si le service est lancé depuis un autre dossier, il **démarre quand même**, mais `GET /api/health` répond `503` avec `"base":"indisponible"`, et tout jeton est refusé. Réglez donc le dossier de travail de votre superviseur (`WorkingDirectory` pour systemd, « Démarrer dans » pour une tâche Windows), et surveillez `/api/health`.
+Lancez toujours `owl serve` depuis la racine du projet ; avec un superviseur, réglez son dossier de travail (`WorkingDirectory` pour systemd, « Démarrer dans » pour une tâche Windows). Avant le lancement, `ebony env` vérifie la configuration sans démarrer le service.
 
 ## Lancer
 
 ```sh
-./boutique --port 8080 --bind 0.0.0.0
+owl serve --port 8080 --bind 0.0.0.0
 ```
 
 - Sans option, le service écoute sur `127.0.0.1:8080`, donc **uniquement en local**. `--bind 0.0.0.0` l'expose sur toutes les interfaces.
 - `--port` et `--bind` sont les seules options acceptées.
-- **Ne mettez jamais `AUTH_ROUTES=ouvertes` en production** : seule cette valeur ouvre les routes générées ; toute autre les protège.
-- Une configuration invalide arrête le démarrage, avec toutes les erreurs listées. Vérifiez-la avant avec `ebony env`.
-
-## Les migrations
-
-Le binaire sert l'application ; il n'applique pas les migrations. Deux façons de faire :
-
-- **Sur le serveur** : lancez `ebony migrate` dans le dossier du projet. Cela demande `owl` et `ebony` sur la machine.
-- **Avant le déploiement** : appliquez les migrations sur une copie de la base, puis copiez `storage/app.db` sur le serveur. Le binaire lit cette base telle quelle.
-
-Avec PostgreSQL, `ebony migrate` se lance depuis une machine qui atteint la base. Gardez `DB_TLS` à `verifie` en production (voir la [configuration](configuration.md)).
+- Si le projet a un schéma de configuration (un projet neuf n'en a pas), une configuration invalide arrête le démarrage, avec toutes les erreurs listées.
+- `owl serve` compile le projet à chaque lancement : le service n'écoute qu'après cette compilation, qui dure de quelques secondes à plus d'une dizaine de secondes selon la taille du projet. Ne réglez pas une sonde de supervision plus stricte.
 
 ## Sous systemd
 
-Une unité pour `owl serve` (ici avec les sources, dans `/home/ebony/boutique`) :
+Une unité pour `owl serve` (ici dans `/home/ebony/application`) :
 
 ```ini
 [Unit]
-Description=Boutique (Ebony, owl serve)
+Description=Application Ebony (owl serve)
 After=network.target
 
 [Service]
 Type=simple
 User=ebony
-WorkingDirectory=/home/ebony/boutique
+WorkingDirectory=/home/ebony/application
 ExecStart=/usr/local/bin/owl serve --port 8080 --bind 127.0.0.1
 Restart=on-failure
 RestartSec=2
@@ -85,57 +55,17 @@ RestartSec=2
 WantedBy=multi-user.target
 ```
 
-Enregistrez-la dans `/etc/systemd/system/boutique.service`, puis :
+Enregistrez-la dans `/etc/systemd/system/application.service`, puis :
 
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl enable --now boutique
+sudo systemctl enable --now application
 ```
 
-`WorkingDirectory` est indispensable : sans lui, le service démarre dans un état dégradé.
-
-**Ce que vous observez** :
-
-- **Démarrage** : `owl serve` compile le projet à chaque lancement. Pour un petit projet, `GET /api/health` répond après une dizaine de secondes. Ne réglez pas une sonde de supervision plus stricte que cela.
-- **Arrêt** : `systemctl stop` envoie SIGTERM ; le service écrit `Application arrêtée` dans le journal et s'arrête proprement, code 0.
-- **Plantage** : `Restart=on-failure` relance le service ; la base ne perd pas les lignes déjà écrites.
-- **Journal** : `journalctl -u boutique -o cat` affiche les lignes JSON d'Ebony, puis les deux lignes de texte du démarrage et la ligne d'écoute d'OWL.
-
-## Sauvegarder la base SQLite
-
-Un `cp` de `app.db` pendant que le service écrit peut copier un fichier incohérent. Deux façons sûres.
-
-**À chaud**, avec l'API de sauvegarde de SQLite, par le module `sqlite3` de Python (présent sur Ubuntu) :
-
-```sh
-python3 - <<'PY'
-import sqlite3
-src = sqlite3.connect('/home/ebony/boutique/storage/app.db')
-dst = sqlite3.connect('/home/ebony/sauvegarde.db')
-src.backup(dst)
-dst.close(); src.close()
-PY
-```
-
-Vérifiez la copie avec `PRAGMA integrity_check` : la réponse doit être `ok`.
-
-**À froid** : arrêtez le service (`systemctl stop boutique`), copiez `storage/app.db`, relancez.
-
-**Restaurer** : arrêtez le service, remplacez `storage/app.db` par la sauvegarde en gardant le propriétaire (`chown ebony:ebony`), puis relancez.
-
-Hors de ce guide : les sauvegardes planifiées (`cron`, minuteur systemd), le chiffrement, l'envoi hors de la machine, et la sauvegarde de `.env.secrets`. Ce dernier contient les secrets : gardez-le hors de la base.
+`WorkingDirectory` est indispensable : sans lui, `ebony/VERSION` (lu par la route d'exemple) et, s'ils existent, `.env` et `config/env.json` ne sont pas trouvés.
 
 ## Surveiller
 
-- **Santé** : `GET /api/health` est public. Il répond `200` si l'application et la base répondent, `503` sinon.
-- **Journal** : une ligne JSON par événement sur la sortie standard (voir le [journal](journalisation.md)). Au démarrage, deux lignes de texte ordinaire précèdent les lignes JSON : votre collecteur doit les tolérer. Les refus d'authentification s'écrivent sur la sortie d'erreur, une ligne par requête refusée.
-- **Une requête à la fois** : le service traite les requêtes les unes après les autres (voir [Performance](performance-et-limites.md)). Tenez-en compte avant de promettre un débit.
-
-## Pièges courants
-
-- **Un autre superviseur que systemd** (service Windows, conteneur) : aucun fichier d'exemple n'est fourni.
-- **HTTPS** : ce guide ne couvre ni le proxy inverse ni le TLS d'OWL. Mettez un proxy devant le service si vous exposez l'API sur Internet.
-- **Plusieurs instances** qui partagent une même base SQLite : à éviter.
-- **Un chemin de projet avec des accents ou des espaces** : évitez-le sur un serveur.
-- **PostgreSQL derrière un binaire** : PostgreSQL est vérifié avec `owl serve`, pas avec le binaire `owl-build`.
-- **Les autres distributions Linux** que Ubuntu, et Windows Server, n'ont pas été essayées.
+- **Santé** : `GET /health` répond `200` et `{"statut":"ok"}` quand l'application tourne, `503` sinon.
+- **Journal** : une ligne JSON par événement sur la sortie standard (voir le [journal](journalisation.md)). Au démarrage, des lignes de texte ordinaire se mêlent aux lignes JSON (la trace du bloc `Projet`, écrite deux fois, et la ligne d'écoute d'OWL) : votre collecteur doit les tolérer. Avec systemd : `journalctl -u application -o cat`.
+- **Une requête à la fois** : le service traite les requêtes les unes après les autres. Tenez-en compte avant de promettre un débit.

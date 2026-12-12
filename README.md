@@ -23,23 +23,19 @@ Inspiré d'AdonisJS, pour le langage de programmation [OWL](https://github.com/f
 
 ## Présentation
 
-**Ebony** donne à OWL ce que les frameworks web donnent à leur langage : une façon **cohérente** de démarrer un projet, de décrire ses données, d'exposer une application et de la protéger.
+**Ebony** donne à OWL ce que les frameworks web donnent à leur langage : une façon **cohérente** de démarrer un projet, d'y déclarer ses routes et d'organiser une application.
 
-Une commande crée un projet qui compile et démarre sous `owl serve`. Une autre écrit, pour une table, l'entité, les repositories, le service métier, le contrôleur REST et les tests, avec des routes protégées par jeton. Le code généré est lisible et reste le vôtre.
+Une commande crée un projet qui compile et démarre sous `owl serve`. Vos routes s'écrivent dans un fichier, `start/Routes.owl`, autour d'un **routeur**, d'un **contexte de requête**, de **middlewares**, d'une gestion centrale des erreurs et d'un **conteneur d'injection**, à la manière d'AdonisJS. Le code généré est lisible et reste le vôtre.
 
-> **Préversion 0.1.5.** Ebony crée en une seule commande une API REST pour OWL. Cette version est une préversion : elle peut encore évoluer.
->
-> **Le cœur est en chantier** : un routeur, un contexte de requête et des middlewares, à la manière d'AdonisJS, sont en construction. Plusieurs guides sont retirés le temps de les réécrire. Voir la [feuille de route](ROADMAP.md).
-
+> **Préversion 0.1.5.** Cette version contient le **cœur** d'Ebony. Elle peut encore évoluer. Les modules facultatifs viendront ensuite : voir la [feuille de route](ROADMAP.md).
 ## Installation
 
-Prérequis : [OWL](https://github.com/followthewhiteowl/neowl) dans le `PATH` (`owl --version`), sous Windows ou Linux. Les versions prises en charge sont dans la [page de compatibilité](https://elmiralabs.github.io/ebony/guides/compatibilite). Pour l'instant, Ebony s'installe depuis ses sources.
+Prérequis : [OWL](https://github.com/followthewhiteowl/neowl) doit être installé et accessible depuis les variables d'environnement (`PATH`) de votre machine : la commande `owl --version` doit répondre. La version minimale est indiquée dans la [page de compatibilité](https://elmiralabs.github.io/ebony/guides/compatibilite). Ebony tourne sous Windows et sous Linux.
 
-**Windows** (PowerShell) :
+**Windows** (PowerShell, sans droits d'administrateur) :
 
 ```powershell
-git clone https://github.com/ElmiraLabs/ebony C:\sources\ebony
-C:\sources\ebony\bin\ebony.cmd install
+irm https://github.com/ElmiraLabs/ebony/releases/latest/download/install.ps1 | iex
 ```
 
 Ouvrez ensuite un nouveau terminal et lancez `ebony doctor`.
@@ -47,43 +43,44 @@ Ouvrez ensuite un nouveau terminal et lancez `ebony doctor`.
 **Linux** :
 
 ```sh
-git clone https://github.com/ElmiraLabs/ebony ~/ebony
-chmod +x ~/ebony/bin/ebony
-ln -s ~/ebony/bin/ebony ~/.local/bin/ebony
+curl -fsSL https://github.com/ElmiraLabs/ebony/releases/latest/download/install.sh | sh
 ```
 
-Vérifiez que `~/.local/bin` est dans votre `PATH`, puis lancez `ebony doctor`.
+Si `~/.local/bin` n'est pas dans votre `PATH`, l'installateur vous donne la ligne à ajouter à `~/.profile`. Lancez ensuite `ebony doctor`.
 
-Le [guide d'installation](https://elmiralabs.github.io/ebony/guides/installation) détaille les deux voies. L'installation en une seule commande suivra la première release publiée.
+Chaque installateur vérifie la somme SHA-256 de l'archive téléchargée. Le [guide d'installation](https://elmiralabs.github.io/ebony/guides/installation) détaille ce qu'ils font, la mise à jour, le retrait et l'installation depuis les sources.
 
 ## Démarrage rapide
 
-Ebony installé (voir [Installation](#installation)), créez une API, migrez-la, protégez-la par un jeton et lancez-la :
+Ebony installé (voir [Installation](#installation)), créez un projet et lancez-le :
 
 ```powershell
 ebony new boutique ; cd boutique
-Copy-Item .env.exemple .env ; Copy-Item .env.secrets.exemple .env.secrets
-ebony make migration CreeProduits --champs 'id:entier*,nom:texte,prix:reel,actif:booleen'
-ebony make resource Produit --champs 'id:entier*,nom:texte,prix:reel,actif:booleen' --table produits
-ebony migrate
-ebony token create essai          # le secret (eb_…) n'est affiché qu'une fois : copiez-le
+ebony doctor
 owl serve --port 8080
 ```
 
-Puis, dans un second terminal (le secret du jeton à la place de `eb_…`) :
+Puis, dans un second terminal :
 
 ```powershell
-curl.exe -s -H "Authorization: Bearer eb_…" http://127.0.0.1:8080/api/produits       # []
+curl.exe -s http://127.0.0.1:8080/          # Bienvenue sur Ebony 0.1.5
+curl.exe -s http://127.0.0.1:8080/health    # {"statut":"ok"}
 ```
 
-Sans jeton, la même requête répond **401**. Sous Linux : `cp` à la place de `Copy-Item`.
+Ajoutez une route dans `start/Routes.owl` :
 
+```owl
+cEbRouteur.Get("bonjour/:nom?", (c) => c.EcritTexte("Bonjour " + c.LitParam("nom")))
+```
+
+Relancez `owl serve` : `GET /bonjour/Ada` répond `Bonjour Ada`. Sous Linux, `curl` à la place de `curl.exe`.
 ## Documentation
 
 **Toute la documentation est sur [elmiralabs.github.io/ebony](https://elmiralabs.github.io/ebony/).** Pour commencer :
 
-- [Introduction](https://elmiralabs.github.io/ebony/guides/introduction) : ce qu'est Ebony, ses kits et sa philosophie.
-- [Référence des commandes](https://elmiralabs.github.io/ebony/guides/commandes) et [les modules](https://elmiralabs.github.io/ebony/guides/modules).
+- [Introduction](https://elmiralabs.github.io/ebony/guides/introduction) : ce qu'est Ebony et sa philosophie.
+- [Premiers pas](https://elmiralabs.github.io/ebony/guides/premiers-pas) et [routes, contexte et middlewares](https://elmiralabs.github.io/ebony/guides/routes).
+- [Référence des commandes](https://elmiralabs.github.io/ebony/guides/commandes).
 - [Adopter Ebony dans un projet existant](https://elmiralabs.github.io/ebony/guides/adopter-un-projet).
 
 ## Contribuer

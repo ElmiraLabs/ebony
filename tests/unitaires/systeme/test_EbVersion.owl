@@ -62,3 +62,14 @@ PROCEDURE scenario_nombres_pas_textes()
 	dbgVérifieEgalité(EbCompareVersions("1.9.0", "1.10.0"),-1, "9 < 10")
 	dbgVérifieEgalité(EbCompareVersions("1.5.10", "1.5.9"), 1, "correctif 10 > 9")
 FIN
+
+// EbVersionDansTexte lit le premier numéro de version d'un texte, comme la sortie de « owl --version ».
+PROCEDURE scenario_version_dans_un_texte()
+	dbgVérifieEgalité(EbVersionDansTexte("OWL 1.11.0"), "1.11.0", "après un nom")
+	dbgVérifieEgalité(EbVersionDansTexte("OWL 1.11.0" + Caract(13) + Caract(10)), "1.11.0", "avec une fin de ligne Windows")
+	dbgVérifieEgalité(EbVersionDansTexte("1.5.0"), "1.5.0", "seule")
+	dbgVérifieEgalité(EbVersionDansTexte("v 2.0.1 puis 3.0.0"), "2.0.1", "la première")
+	dbgVérifieEgalité(EbVersionDansTexte(""), "", "texte vide")
+	dbgVérifieEgalité(EbVersionDansTexte("bonjour"), "", "aucun numéro")
+	dbgVérifieEgalité(EbVersionDansTexte("1.5"), "", "numéro incomplet")
+FIN

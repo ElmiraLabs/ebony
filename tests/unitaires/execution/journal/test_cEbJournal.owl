@@ -1,7 +1,6 @@
 // Tests de cEbJournal avec une sortie et une horloge fictives : le format exact d'une ligne, le seuil, les champs triés, les cas limites.
 
-// La sortie et l'horloge fictives de TOUS les scénarios ci-dessous : neuves avant chacun (voir avantChaqueTest). Les noms commencent par « g » : un nom de fichier de test est une globale du projet,
-// et OWL refuse qu'une variable locale d'un autre fichier porte le même nom (constaté avec OWL 1.6.0 : erreur de compilation dans EbPrincipal.owl).
+// La sortie et l'horloge fictives de tous les scénarios, neuves avant chacun ; leurs noms commencent par « g ».
 gSortie  est un cEbSortieJournalFictive
 gHorloge est un cEbHorlogeFictive
 

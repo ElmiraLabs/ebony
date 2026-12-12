@@ -1,5 +1,4 @@
-// La réponse à une requête HTTP (« ebony request »). Objet valeur immuable, rempli par le constructeur.
-// Un statut 0 veut dire « aucune réponse » (connexion impossible, URL invalide…) : la Raison donne alors la cause rapportée par OWL.
+// La réponse à une requête HTTP. Valeur immuable ; un statut 0 veut dire « aucune réponse », la Raison donne la cause.
 cEbReponseHttp est une Classe
 PRIVÉ
 	nStatut    est un entier             = 0

@@ -1,0 +1,257 @@
+// Le contexte d'une requête : lecture de la requête, écriture de la réponse, chaîne de middlewares.
+cEbContexte est une Classe
+PRIVÉ
+	sMethode          est une chaîne            = ""
+	tSegments         est un tableau de chaînes
+	tParametres       est un tableau associatif
+	sCorpsRecu        est une chaîne            = ""
+	sChemin           est une chaîne            = ""
+	tEntetes          est un tableau associatif
+	tDonnees          est un tableau associatif
+	nStatut           est un entier             = 200
+	sType             est une chaîne            = "application/json"
+	sCorpsReponse     est une chaîne            = ""
+	tEntetesReponse   est un tableau associatif
+	tChaine           est un tableau associatif
+	tChaineCle        est un tableau associatif
+	tChaineValeur     est un tableau associatif
+	nIndex            est un entier             = 0
+	nTotal            est un entier             = 0
+	sCleMiddleware    est une chaîne            = ""
+	sValeurMiddleware est une chaîne            = ""
+	oFinale           est un cEbRoute
+
+	// sCorps : corps brut ; sCheminBrut : adresse avec sa query ; tEnt : en-têtes, noms en minuscules.
+	PROCEDURE Constructeur(sLaMethode est une chaîne, tSeg est un tableau de chaînes, sCorps est une chaîne, sCheminBrut est une chaîne, tEnt est un tableau associatif)
+		:sMethode = sLaMethode
+		:tSegments = tSeg
+		:sCorpsRecu = sCorps
+		:sChemin = sCheminBrut
+		:tEntetes = tEnt
+		tVidePar est un tableau associatif
+		:tParametres = tVidePar
+		tVideDon est un tableau associatif
+		:tDonnees = tVideDon
+		tVideRep est un tableau associatif
+		:tEntetesReponse = tVideRep
+		tVideCha est un tableau associatif
+		:tChaine = tVideCha
+		tVideCle est un tableau associatif
+		:tChaineCle = tVideCle
+		tVideVal est un tableau associatif
+		:tChaineValeur = tVideVal
+	FIN
+
+	// ---- la requête
+
+	PROCEDURE PUBLIQUE LaMethode() : chaîne
+		RENVOYER :sMethode
+	FIN
+
+	PROCEDURE PUBLIQUE Segments() : tableau de chaînes
+		RENVOYER :tSegments
+	FIN
+
+	// Pose les paramètres de l'adresse ; appelé par le routeur.
+	PROCEDURE PUBLIQUE PoseParams(tP est un tableau associatif)
+		:tParametres = tP
+	FIN
+
+	// Le paramètre d'adresse nommé, ou « » s'il n'existe pas.
+	PROCEDURE PUBLIQUE LitParam(sNom est une chaîne) : chaîne
+		sValeur est une chaîne = ""
+		SI TableauCherche(:tParametres, sNom) > 0 ALORS
+			sValeur = :tParametres[sNom]
+		FIN
+		RENVOYER sValeur
+	FIN
+
+	PROCEDURE PUBLIQUE LitCorps() : chaîne
+		RENVOYER :sCorpsRecu
+	FIN
+
+	// Un en-tête reçu, quelle que soit la casse du nom ; « » s'il est absent.
+	PROCEDURE PUBLIQUE LitEntete(sNom est une chaîne) : chaîne
+		sValeur est une chaîne = ""
+		SI TableauCherche(:tEntetes, Minuscule(sNom)) > 0 ALORS
+			sValeur = :tEntetes[Minuscule(sNom)]
+		FIN
+		RENVOYER sValeur
+	FIN
+
+	// Un paramètre de la query, décodé ; « » s'il est absent.
+	PROCEDURE PUBLIQUE LitQuery(sNom est une chaîne) : chaîne
+		tCoupe est un tableau de chaînes = ChaîneVersTableau(:sChemin, "?")
+		SI tCoupe..Occurrence < 2 ALORS
+			RENVOYER ""
+		FIN
+		tPaires est un tableau de chaînes = ChaîneVersTableau(tCoupe[2], "&")
+		POUR TOUT sPaire DE tPaires
+			tCleValeur est un tableau de chaînes = ChaîneVersTableau(sPaire, "=")
+			SI tCleValeur..Occurrence >= 2 ALORS
+				SI URLDecode(tCleValeur[1]) = sNom ALORS
+					RENVOYER URLDecode(Remplace(tCleValeur[2], "+", " "))
+				FIN
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	// Un champ d'un corps de formulaire, décodé ; « » s'il est absent.
+	PROCEDURE PUBLIQUE LitFormulaire(sNom est une chaîne) : chaîne
+		tPaires est un tableau de chaînes = ChaîneVersTableau(:sCorpsRecu, "&")
+		POUR TOUT sPaire DE tPaires
+			tCleValeur est un tableau de chaînes = ChaîneVersTableau(sPaire, "=")
+			SI tCleValeur..Occurrence >= 2 ALORS
+				SI URLDecode(tCleValeur[1]) = sNom ALORS
+					RENVOYER URLDecode(Remplace(tCleValeur[2], "+", " "))
+				FIN
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	// Un cookie reçu par son nom ; « » s'il est absent.
+	PROCEDURE PUBLIQUE LitCookie(sNom est une chaîne) : chaîne
+		tPaires est un tableau de chaînes = ChaîneVersTableau(:LitEntete("Cookie"), ";")
+		POUR TOUT sPaire DE tPaires
+			sNet       est une chaîne            = SansEspace(sPaire)
+			tCleValeur est un tableau de chaînes = ChaîneVersTableau(sNet, "=")
+			SI tCleValeur..Occurrence >= 2 ALORS
+				SI tCleValeur[1] = sNom ALORS
+					RENVOYER tCleValeur[2]
+				FIN
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	// ---- le sac de données de la requête : l'état qu'un module (ou un middleware) laisse pour la suite.
+
+	PROCEDURE PUBLIQUE PoseDonnee(sCle est une chaîne, sValeur est une chaîne)
+		:tDonnees[sCle] = sValeur
+	FIN
+
+	// La donnée rangée sous cette clé, ou « » si personne n'en a posé.
+	PROCEDURE PUBLIQUE Donnee(sCle est une chaîne) : chaîne
+		sValeur est une chaîne = ""
+		SI TableauCherche(:tDonnees, sCle) > 0 ALORS
+			sValeur = :tDonnees[sCle]
+		FIN
+		RENVOYER sValeur
+	FIN
+
+	// ---- la réponse (chaînable)
+
+	PROCEDURE PUBLIQUE Statut(nCode est un entier) : cEbContexte
+		:nStatut = nCode
+		RENVOYER objet
+	FIN
+
+	PROCEDURE PUBLIQUE EcritJson(sTexte est une chaîne) : cEbContexte
+		:sType = "application/json"
+		:sCorpsReponse = sTexte
+		RENVOYER objet
+	FIN
+
+	PROCEDURE PUBLIQUE EcritTexte(sTexte est une chaîne) : cEbContexte
+		:sType = "text/plain"
+		:sCorpsReponse = sTexte
+		RENVOYER objet
+	FIN
+
+	// Répond avec du HTML déjà écrit (Content-Type text/html).
+	PROCEDURE PUBLIQUE EcritHtml(sTexte est une chaîne) : cEbContexte
+		:sType = "text/html; charset=utf-8"
+		:sCorpsReponse = sTexte
+		RENVOYER objet
+	FIN
+
+	// Remplace le type de contenu de la réponse (après EcritTexte, par exemple).
+	PROCEDURE PUBLIQUE PoseType(sMime est une chaîne) : cEbContexte
+		:sType = sMime
+		RENVOYER objet
+	FIN
+
+	// Répond avec une page construite en HtmlNœud (échappée par défaut).
+	PROCEDURE PUBLIQUE EcritPage(nPage est un HtmlNœud) : cEbContexte
+		:sType = "text/html; charset=utf-8"
+		:sCorpsReponse = HtmlNœudVersChaîne(nPage)
+		RENVOYER objet
+	FIN
+
+	// Redirection : statut 302, en-tête Location, corps vide.
+	PROCEDURE PUBLIQUE Redirige(sUrl est une chaîne) : cEbContexte
+		:nStatut = 302
+		:tEntetesReponse["Location"] = sUrl
+		:sCorpsReponse = ""
+		RENVOYER objet
+	FIN
+
+	PROCEDURE PUBLIQUE PoseEntete(sNom est une chaîne, sValeur est une chaîne) : cEbContexte
+		:tEntetesReponse[sNom] = sValeur
+		RENVOYER objet
+	FIN
+
+	PROCEDURE PUBLIQUE EntetesReponse() : tableau associatif
+		RENVOYER :tEntetesReponse
+	FIN
+
+	PROCEDURE PUBLIQUE StatutHttp() : entier
+		RENVOYER :nStatut
+	FIN
+
+	PROCEDURE PUBLIQUE TypeContenu() : chaîne
+		RENVOYER :sType
+	FIN
+
+	PROCEDURE PUBLIQUE CorpsReponse() : chaîne
+		RENVOYER :sCorpsReponse
+	FIN
+
+	// ---- la chaîne de middlewares : Suivant() passe au middleware suivant, puis à la route.
+
+	// Ajoute un middleware à la chaîne, avec une paire clé/valeur lue par ParamMiddleware.
+	PROCEDURE PUBLIQUE AjouteMiddleware(hMiddleware est une procédure, sCle est une chaîne, sValeur est une chaîne)
+		:nTotal = :nTotal + 1
+		:tChaine["m" + :nTotal] = hMiddleware
+		:tChaineCle["m" + :nTotal] = sCle
+		:tChaineValeur["m" + :nTotal] = sValeur
+	FIN
+
+	// La route qui répond quand la chaîne est épuisée.
+	PROCEDURE PUBLIQUE PoseFinale(oRoute est un cEbRoute)
+		:oFinale <- oRoute
+	FIN
+
+	// Le paramètre du middleware en cours, s'il porte ce nom ; « » sinon.
+	PROCEDURE PUBLIQUE ParamMiddleware(sNom est une chaîne) : chaîne
+		SI :sCleMiddleware = sNom ALORS
+			RENVOYER :sValeurMiddleware
+		FIN
+		RENVOYER ""
+	FIN
+
+	// Appelle le middleware suivant, ou la route ; sans appel à Suivant, la chaîne s'arrête.
+	PROCEDURE PUBLIQUE Suivant()
+		:nIndex = :nIndex + 1
+		SI :nIndex <= :nTotal ALORS
+			:sCleMiddleware = :tChaineCle["m" + :nIndex]
+			:sValeurMiddleware = :tChaineValeur["m" + :nIndex]
+			hSuite est une procédure = :tChaine["m" + :nIndex]
+			hSuite(objet)
+		SINON
+			:oFinale.Lance(objet)
+		FIN
+	FIN
+
+	// Pour un middleware : répond tout de suite (JSON) sans appeler Suivant().
+	PROCEDURE PUBLIQUE Arrête(nCode est un entier, sTexte est une chaîne) : cEbContexte
+		:nStatut = nCode
+		:sType = "application/json"
+		:sCorpsReponse = sTexte
+		RENVOYER objet
+	FIN
+
+	// <ebony:contexte-modules>
+FIN

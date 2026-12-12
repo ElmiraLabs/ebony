@@ -1,0 +1,36 @@
+// Ce qu'un programme lancé par le port iEbProgrammes a rendu. Objet valeur immuable, rempli par le constructeur.
+// Un programme qui n'a pas pu démarrer (introuvable, chemin accentué) a le code de retour -1 et rien dans ses sorties.
+cEbResultatProgramme est une Classe
+PRIVÉ
+	bSucces       est un booléen = Faux
+	nCode         est un entier  = 0
+	sSortie       est une chaîne = ""
+	sSortieErreur est une chaîne = ""
+
+	PROCEDURE Constructeur(bReussi est un booléen, nRetour est un entier, sTexte est une chaîne, sTexteErreur est une chaîne)
+		:bSucces = bReussi
+		:nCode = nRetour
+		:sSortie = sTexte
+		:sSortieErreur = sTexteErreur
+	FIN
+
+	// Vrai si le programme s'est terminé normalement avec le code 0.
+	PROCEDURE PUBLIQUE Succes() : booléen
+		RENVOYER :bSucces
+	FIN
+
+	// Le code de retour du programme, ou -1 s'il n'a pas pu démarrer.
+	PROCEDURE PUBLIQUE Code() : entier
+		RENVOYER :nCode
+	FIN
+
+	// Ce que le programme a écrit sur sa sortie standard.
+	PROCEDURE PUBLIQUE Sortie() : chaîne
+		RENVOYER :sSortie
+	FIN
+
+	// Ce que le programme a écrit sur sa sortie d'erreur.
+	PROCEDURE PUBLIQUE SortieErreur() : chaîne
+		RENVOYER :sSortieErreur
+	FIN
+FIN

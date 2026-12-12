@@ -1,0 +1,64 @@
+// Lanceur de programmes de test : ne lance rien, garde le dernier programme et ses arguments.
+cEbProgrammesFictifs est une Classe implemente iEbProgrammes
+PRIVÉ
+	tabNoms              est un tableau de chaînes
+	tabChemins           est un tableau de chaînes
+	nCode                est un entier             = 0
+	sSortie              est une chaîne            = ""
+	sSortieErreur        est une chaîne            = ""
+	nNbLancements        est un entier             = 0
+	sDernierProgramme    est une chaîne            = ""
+	tabDerniersArguments est un tableau de chaînes
+
+	// Le programme de ce nom se trouve à ce chemin.
+	PROCEDURE PUBLIQUE AjouteProgramme(sNom est une chaîne, sChemin est une chaîne)
+		TableauAjoute(:tabNoms, sNom)
+		TableauAjoute(:tabChemins, sChemin)
+	FIN
+
+	// Ce que rendront les lancements suivants : un code différent de 0 est un échec.
+	PROCEDURE PUBLIQUE DefinitResultat(nRetour est un entier, sTexte est une chaîne, sTexteErreur est une chaîne)
+		:nCode = nRetour
+		:sSortie = sTexte
+		:sSortieErreur = sTexteErreur
+	FIN
+
+	// Nombre de programmes lancés.
+	PROCEDURE PUBLIQUE NbLancements() : entier
+		RENVOYER :nNbLancements
+	FIN
+
+	// Le dernier programme lancé, tel qu'on l'a passé à Lance().
+	PROCEDURE PUBLIQUE DernierProgramme() : chaîne
+		RENVOYER :sDernierProgramme
+	FIN
+
+	// Les arguments du dernier lancement.
+	PROCEDURE PUBLIQUE DerniersArguments() : tableau de chaînes
+		RENVOYER :tabDerniersArguments
+	FIN
+
+	PROCEDURE PUBLIQUE Trouve(sNom est une chaîne) : chaîne
+		POUR i = 1 À :tabNoms..Occurrence
+			SI :tabNoms[i] = sNom ALORS
+				RENVOYER :tabChemins[i]
+			FIN
+		FIN
+		RENVOYER ""
+	FIN
+
+	PROCEDURE PUBLIQUE Lance(sProgramme est une chaîne, tabArguments est un tableau de chaînes) : cEbResultatProgramme
+		:nNbLancements = :nNbLancements + 1
+		:sDernierProgramme = sProgramme
+		TableauSupprimeTout(:tabDerniersArguments)
+		POUR i = 1 À tabArguments..Occurrence
+			TableauAjoute(:tabDerniersArguments, tabArguments[i])
+		FIN
+		bReussi est un booléen = Faux
+		SI :nCode = 0 ALORS
+			bReussi = Vrai
+		FIN
+		oResultat est un cEbResultatProgramme(bReussi, :nCode, :sSortie, :sSortieErreur)
+		RENVOYER oResultat
+	FIN
+FIN

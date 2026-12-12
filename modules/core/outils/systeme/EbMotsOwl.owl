@@ -1,5 +1,4 @@
-// Les mots réservés d'OWL, constatés avec OWL 1.7.0 : refusés comme nom de variable ou de PARAMÈTRE (« Le mot 'A' est un mot-clé réservé du langage »), et ignorés EN SILENCE comme nom de membre d'une structure (le membre est accepté à la compilation, jamais rempli depuis le JSON).
-// 58 mots, en minuscules sans accent (OWL ne distingue ni la casse ni les accents) ; « owl list keywords » est incomplet. Utilisé par « make resource » (colonnes).
+// Les mots réservés d'OWL, en minuscules sans accent : refusés comme noms, ignorés en silence comme membres de structure.
 EbMotsOwl est une CollectionDeProcédures
 
 	// Les 58 mots, séparés par « | ».

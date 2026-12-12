@@ -1,0 +1,41 @@
+// Le contenu d'un contrôleur de ressource écrit par « ebony make controller ». Fonction pure : se teste sans disque.
+EbContenuControleur est une CollectionDeProcédures
+
+	// app/http/Controleur<Nom>.owl : une classe qui implémente iEbControleur, avec des réponses à remplacer. Le fichier est à l'utilisateur.
+	PROCEDURE EbContenuDuControleur(sClasse est une chaîne, sSegment est une chaîne) : chaîne
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, "// " + sClasse + " : le contrôleur de la ressource « " + sSegment + " », écrit par « ebony make controller ». Ce fichier est à vous : ebony ne le remplace jamais.")
+		sContenu += EbLigneGeneree(0, "// Les cinq actions de cEbRouteur.Ressource ; chacune reçoit le contexte de la requête. Les réponses ci-dessous sont des points de départ à remplacer.")
+		sContenu += EbLigneGeneree(0, "// Pour le brancher, dans la procédure qui déclare vos routes (start/Routes.owl) :")
+		sContenu += EbLigneGeneree(0, "//     oControleur est un " + sClasse)
+		sContenu += EbLigneGeneree(0, "//     cEbRouteur.Ressource(" + Caract(34) + sSegment + Caract(34) + ", oControleur)")
+		sContenu += EbLigneGeneree(0, sClasse + " est une Classe implemente iEbControleur")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// GET /" + sSegment + " : la liste.")
+		sContenu += EbLigneGeneree(1, "PROCEDURE PUBLIQUE Index(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.EcritJson(" + Caract(34) + "[]" + Caract(34) + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// GET /" + sSegment + "/:id : un élément.")
+		sContenu += EbLigneGeneree(1, "PROCEDURE PUBLIQUE Montre(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.EcritJson(" + Caract(34) + "{}" + Caract(34) + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// POST /" + sSegment + " : la création.")
+		sContenu += EbLigneGeneree(1, "PROCEDURE PUBLIQUE Cree(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.Statut(201).EcritJson(" + Caract(34) + "{}" + Caract(34) + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// PUT /" + sSegment + "/:id : la mise à jour.")
+		sContenu += EbLigneGeneree(1, "PROCEDURE PUBLIQUE Met(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.EcritJson(" + Caract(34) + "{}" + Caract(34) + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// DELETE /" + sSegment + "/:id : la suppression.")
+		sContenu += EbLigneGeneree(1, "PROCEDURE PUBLIQUE Efface(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.Statut(204).EcritTexte(" + Caract(34) + Caract(34) + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "FIN")
+		RENVOYER sContenu
+	FIN
+FIN

@@ -1,0 +1,31 @@
+// Le test de fumée d'un projet neuf : la route d'exemple répond, sans lancer de serveur.
+EbContenuTests est une CollectionDeProcédures
+
+	// Le chemin du test de fumée, relatif au dossier du projet.
+	PROCEDURE EbCheminTestRoutes() : chaîne
+		RENVOYER "tests/unitaires/test_Routes.owl"
+	FIN
+
+	// Le texte de tests/unitaires/test_Routes.owl : GET sur la route d'exemple doit répondre 200.
+	PROCEDURE EbContenuTestRoutes(sIdentifiant est une chaîne, sBaseUrl est une chaîne) : chaîne
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, `PROCEDURE scenario_la_route_d_exemple_repond()`)
+		sContenu += EbLigneGeneree(1, `EbPorteInitialise()`)
+		SI sBaseUrl = "" ALORS
+			sContenu += EbLigneGeneree(1, `cEbRouteur.PoseBase("/")`)
+		FIN
+		sContenu += EbLigneGeneree(1, EbNomDeclareRoutes(sIdentifiant) + `()`)
+		sContenu += EbLigneGeneree(1, `tSeg est un tableau de chaînes`)
+		SI sBaseUrl <> "" ALORS
+			sContenu += EbLigneGeneree(1, `TableauAjoute(tSeg, "hello")`)
+		FIN
+		sContenu += EbLigneGeneree(1, `tEnt est un tableau associatif`)
+		sContenu += EbLigneGeneree(1, `oCtx est un cEbContexte <- EbPorteContexte("GET", tSeg, "", "", tEnt)`)
+		sContenu += EbLigneGeneree(1, `cEbRouteur.Repond(oCtx)`)
+		sContenu += EbLigneGeneree(1, `cEbRouteur.Termine()`)
+		sContenu += EbLigneGeneree(1, `dbgVérifieEgalité(oCtx.StatutHttp(), 200, "la route d'exemple répond 200")`)
+		sContenu += EbLigneGeneree(1, `dbgVérifieVrai(Position(oCtx.CorpsReponse(), "Bienvenue sur Ebony") > 0, "elle souhaite la bienvenue")`)
+		sContenu += EbLigneGeneree(0, `FIN`)
+		RENVOYER sContenu
+	FIN
+FIN

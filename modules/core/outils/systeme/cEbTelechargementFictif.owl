@@ -1,0 +1,65 @@
+// Réseau en mémoire pour les tests : des adresses qui répondent, et un disque où écrire.
+cEbTelechargementFictif est une Classe implemente iEbTelechargement
+PRIVÉ
+	oEcriture        est un iEbEcritureFichiers
+	tabAdresses      est un tableau de chaînes
+	tabContenus      est un tableau de chaînes
+	sMotifPanne      est une chaîne             = ""
+	sCause           est une chaîne             = ""
+	nTelechargements est un entier              = 0
+	nLectures        est un entier              = 0
+
+	PROCEDURE Constructeur(ecriture est un iEbEcritureFichiers)
+		:oEcriture <- ecriture
+	FIN
+
+	// Déclare la réponse d'une adresse, en remplaçant la précédente.
+	PROCEDURE PUBLIQUE AjouteReponse(sUrl est une chaîne, sContenu est une chaîne)
+		POUR i = 1 À :tabAdresses..Occurrence
+			SI :tabAdresses[i] = sUrl ALORS
+				:tabContenus[i] = sContenu
+				RENVOYER
+			FIN
+		FIN
+		TableauAjoute(:tabAdresses, sUrl)
+		TableauAjoute(:tabContenus, sContenu)
+	FIN
+
+	// Fait échouer les adresses qui finissent par ce motif.
+	PROCEDURE PUBLIQUE DefinitPanne(sMotif est une chaîne, sCauseDonnee est une chaîne)
+		:sMotifPanne = sMotif
+		:sCause = sCauseDonnee
+	FIN
+
+	PROCEDURE PUBLIQUE NbTelechargements() : entier
+		RENVOYER :nTelechargements
+	FIN
+
+	PROCEDURE PUBLIQUE NbLectures() : entier
+		RENVOYER :nLectures
+	FIN
+
+	PROCEDURE PRIVÉE Contenu(sUrl est une chaîne) : chaîne
+		SI :sMotifPanne <> "" ET Droite(sUrl, Taille(:sMotifPanne)) = :sMotifPanne ALORS
+			ExceptionDéclenche(12, :sCause)
+		FIN
+		POUR i = 1 À :tabAdresses..Occurrence
+			SI :tabAdresses[i] = sUrl ALORS
+				RENVOYER :tabContenus[i]
+			FIN
+		FIN
+		ExceptionDéclenche(12, "réponse HTTP 404 Not Found (" + sUrl + ")")
+	FIN
+
+	PROCEDURE PUBLIQUE LitTexte(sUrl est une chaîne) : chaîne
+		sContenu est une chaîne = :Contenu(sUrl)
+		:nLectures = :nLectures + 1
+		RENVOYER sContenu
+	FIN
+
+	PROCEDURE PUBLIQUE TelechargeFichier(sUrl est une chaîne, sFichier est une chaîne)
+		sContenu est une chaîne = :Contenu(sUrl)
+		:oEcriture.EcritTexte(sFichier, sContenu)
+		:nTelechargements = :nTelechargements + 1
+	FIN
+FIN

@@ -1,0 +1,34 @@
+// app/Routes.owl : le fichier de routes, une procédure appelée par le service dans FinInitialisation. Il est à l'utilisateur, jamais réécrit.
+EbContenuFichierRoutes est une CollectionDeProcédures
+
+	// Le nom de la Collection du fichier de routes : l'identifiant du projet suivi de « Routes ».
+	PROCEDURE EbNomRoutes(sIdentifiant est une chaîne) : chaîne
+		RENVOYER sIdentifiant + "Routes"
+	FIN
+
+	// Le nom de la procédure qui déclare les routes : l'identifiant suivi de « DeclareRoutes ».
+	PROCEDURE EbNomDeclareRoutes(sIdentifiant est une chaîne) : chaîne
+		RENVOYER sIdentifiant + "DeclareRoutes"
+	FIN
+
+	// Le contenu de start/Routes.owl : la Collection et une route d'exemple ; sBaseUrl vide donne GET /, sinon GET /<sBaseUrl>/hello.
+	PROCEDURE EbContenuRoutesProjet(sIdentifiant est une chaîne, sBaseUrl est une chaîne) : chaîne
+		sChemin   est une chaîne = "hello"
+		sNomRoute est une chaîne = "hello"
+		SI sBaseUrl = "" ALORS
+			sChemin   = ""
+			sNomRoute = "accueil"
+		FIN
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, "// app/Routes.owl : les routes de l'application. Ce fichier est à vous ; le service généré (app/http) l'appelle une fois au démarrage, après avoir vidé le routeur.")
+		sContenu += EbLigneGeneree(0, "// Une route : un modèle d'adresse et un gestionnaire (une procédure, ou une lambda) qui reçoit le contexte de la requête. Les routes sont sous /api.")
+		sContenu += EbLigneGeneree(0, EbNomRoutes(sIdentifiant) + " est une CollectionDeProcédures")
+		sContenu += EbLigneGeneree(1, "PROCEDURE " + EbNomDeclareRoutes(sIdentifiant) + "()")
+		sGuillemet est une chaîne = Caract(34)
+		sVersion   est une chaîne = "Remplace(Remplace(fChargeTexte(" + sGuillemet + "ebony/VERSION" + sGuillemet + "), Caract(13), " + sGuillemet + sGuillemet + "), Caract(10), " + sGuillemet + sGuillemet + ")"
+		sContenu += EbLigneGeneree(2, "cEbRouteur.Get(" + sGuillemet + sChemin + sGuillemet + ", (c) => c.EcritTexte(" + sGuillemet + "Bienvenue sur Ebony " + sGuillemet + " + " + sVersion + ")).Nomme(" + sGuillemet + sNomRoute + sGuillemet + ")")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "FIN")
+		RENVOYER sContenu
+	FIN
+FIN

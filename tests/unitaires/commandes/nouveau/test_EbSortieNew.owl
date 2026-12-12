@@ -73,15 +73,15 @@ PROCEDURE scenario_json_mode_de_jeton()
 	oAvec    est un cEbOptionsProjet                                        = oBase.AvecModules(tabAucun, tabFichiers)
 	j        est un JSON                                                    = ChaîneVersJSON(EbJsonProjetCree(EbTestCree(oAvec)))
 	dbgVérifieEgalité(j.auth.mode, "opaque", "mode")
-	dbgVérifieEgalité(j.files[10], "config/Auth.owl", "config/Auth.owl (celui que fournit le manifeste) dans files")
-	dbgVérifieEgalité(j.files..Occurrence, 10, "dix fichiers")
+	dbgVérifieEgalité(j.files[13], "config/Auth.owl", "config/Auth.owl (celui que fournit le manifeste) dans files")
+	dbgVérifieEgalité(j.files..Occurrence, 13, "treize fichiers")
 	oSans est un cEbOptionsProjet = EbTestOptionsParDefaut()
 	sSans est une chaîne          = EbJsonProjetCree(EbTestCree(oSans))
 	dbgVérifieEgalité(Position(sSans, "mode"), 0, "pas de mode sans authentification")
 	dbgVérifieEgalité(Position(sSans, "Auth.owl"), 0, "pas de config/Auth.owl dans files sans authentification")
 FIN
 
-// Le kit slim : le JSON note le kit, garde le type d'application « api » (les outils le lisent) et une base vide, et les consignes ne demandent pas de copier des .env ; elles proposent de lancer le service.
+// Le kit slim : le JSON note le kit, le type « api » et une base vide ; les consignes proposent de lancer le service sans copier de .env.
 PROCEDURE scenario_json_et_etapes_kit_slim()
 	oSlim est un cEbOptionsProjet = EbTestOptionsSlim()
 	oCree est un cEbProjetCree    = EbTestCree(oSlim)

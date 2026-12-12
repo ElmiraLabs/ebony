@@ -1,0 +1,144 @@
+// Lecture du membre « contexte » du manifeste d'un module : les méthodes qu'il ajoute au contexte de requête. Une entrée invalide lève (22).
+// Ce qui est lu finit en code : le nom est contraint et aucun champ ne peut contenir de saut de ligne.
+cEbLectureContexte est une Classe
+
+	// Les méthodes de contexte du manifeste (des cEbFragmentContexte), ou vide. sModule est le nom du dossier du module.
+	PROCEDURE PUBLIQUE Fragments(sTexte est une chaîne, sChemin est une chaîne, sModule est une chaîne) : tableau
+		tabFragments est un tableau
+		tabNoms      est un tableau de chaînes
+		j            est un JSON
+		SI PAS JSONValide(sTexte) ALORS
+			ExceptionDéclenche(22, "Le manifeste " + sChemin + " n'est pas du JSON valide. Réinstallez ebony.")
+		FIN
+		j = ChaîneVersJSON(sTexte)
+		SI PAS JSONExiste(j, "contexte") ALORS
+			RENVOYER tabFragments
+		FIN
+		SI Gauche(JSONVersChaîne(j["contexte"], psdMinifie), 1) <> "[" ALORS
+			ExceptionDéclenche(22, sChemin + " : « contexte » doit être une liste de méthodes. Réinstallez ebony.")
+		FIN
+		nIndice est un entier = 0
+		POUR TOUT v DE j["contexte"]
+			nIndice++
+			oFragment est un cEbFragmentContexte <- :Fragment(v, sChemin + " : contexte[" + nIndice + "]", sModule)
+			SI TableauCherche(tabNoms, oFragment.Nom()) > 0 ALORS
+				ExceptionDéclenche(22, sChemin + " : contexte[" + nIndice + "] « " + oFragment.Nom() + " » est déclaré deux fois. Réinstallez ebony.")
+			FIN
+			TableauAjoute(tabNoms, oFragment.Nom())
+			TableauAjoute(tabFragments, oFragment)
+		FIN
+		RENVOYER tabFragments
+	FIN
+
+	// Une entrée de la liste. sOu la situe dans les messages. Lève (22) si elle est invalide.
+	PROCEDURE PUBLIQUE Fragment(v est un JSON, sOu est une chaîne, sModule est une chaîne) : cEbFragmentContexte
+		sNom        est une chaîne = :Texte(v, "nom", sOu)
+		sParametres est une chaîne = ""
+		sRetour     est une chaîne = ""
+		SI PAS :NomValide(sNom) ALORS
+			ExceptionDéclenche(22, sOu + " : « nom » doit être un nom de méthode en PascalCase (lettres ASCII et chiffres, commençant par une majuscule, 60 caractères au plus) qui n'est pas un mot réservé d'OWL. Réinstallez ebony.")
+		FIN
+		SI JSONExiste(v, "parametres") ALORS
+			sParametres = :Texte(v, "parametres", sOu)
+		FIN
+		SI JSONExiste(v, "retour") ALORS
+			sRetour = :Texte(v, "retour", sOu)
+		FIN
+		tabDependances est un tableau de chaînes = :Liste(v, "dependances", sOu, Faux)
+		tabLignes      est un tableau de chaînes = :Liste(v, "lignes", sOu, Vrai)
+		POUR TOUT sDependance DE tabDependances
+			SI PAS :NomModuleValide(sDependance) ALORS
+				ExceptionDéclenche(22, sOu + " : « dependances » ne peut citer que des noms de module (lettres ASCII minuscules, chiffres et tirets). Réinstallez ebony.")
+			FIN
+		FIN
+		oFragment est un cEbFragmentContexte(sModule, sNom, sParametres, sRetour, tabDependances, tabLignes)
+		RENVOYER oFragment
+	FIN
+
+	// Un champ texte sur UNE ligne : absent ou d'un autre type, ou avec un saut de ligne, est refusé (22).
+	PROCEDURE PUBLIQUE Texte(v est un JSON, sCle est une chaîne, sOu est une chaîne) : chaîne
+		SI PAS JSONExiste(v, sCle) ALORS
+			ExceptionDéclenche(22, sOu + " : « " + sCle + " » est obligatoire. Réinstallez ebony.")
+		FIN
+		SI TypeVar(v[sCle]) <> owlChaîne ALORS
+			ExceptionDéclenche(22, sOu + " : « " + sCle + " » doit être un texte. Réinstallez ebony.")
+		FIN
+		sTexte est une chaîne = v[sCle]
+		:ExigeUneLigne(sTexte, sCle, sOu)
+		RENVOYER sTexte
+	FIN
+
+	// Une liste de textes d'une ligne chacun ; bObligatoire exige une liste non vide.
+	PROCEDURE PUBLIQUE Liste(v est un JSON, sCle est une chaîne, sOu est une chaîne, bObligatoire est un booléen) : tableau de chaînes
+		tabListe est un tableau de chaînes
+		SI PAS JSONExiste(v, sCle) ALORS
+			SI bObligatoire ALORS
+				ExceptionDéclenche(22, sOu + " : « " + sCle + " » est obligatoire. Réinstallez ebony.")
+			FIN
+			RENVOYER tabListe
+		FIN
+		// Une liste, et rien d'autre : on regarde la forme écrite.
+		SI Gauche(JSONVersChaîne(v[sCle], psdMinifie), 1) <> "[" ALORS
+			ExceptionDéclenche(22, sOu + " : « " + sCle + " » doit être une liste de textes. Réinstallez ebony.")
+		FIN
+		nIndice est un entier = 0
+		POUR TOUT sElement DE v[sCle]
+			nIndice++
+			SI TypeVar(sElement) <> owlChaîne ALORS
+				ExceptionDéclenche(22, sOu + " : " + sCle + "[" + nIndice + "] doit être un texte. Réinstallez ebony.")
+			FIN
+			:ExigeUneLigne(sElement, sCle + "[" + nIndice + "]", sOu)
+			TableauAjoute(tabListe, sElement)
+		FIN
+		SI bObligatoire ET Taille(tabListe) < 1 ALORS
+			ExceptionDéclenche(22, sOu + " : « " + sCle + " » ne peut pas être vide. Réinstallez ebony.")
+		FIN
+		RENVOYER tabListe
+	FIN
+
+	// Refuse un texte qui contient un saut de ligne : il écrirait une instruction de plus dans le fichier assemblé.
+	PROCEDURE PUBLIQUE ExigeUneLigne(sTexte est une chaîne, sCle est une chaîne, sOu est une chaîne)
+		SI Taille(Remplace(Remplace(sTexte, Caract(10), ""), Caract(13), "")) < Taille(sTexte) ALORS
+			ExceptionDéclenche(22, sOu + " : « " + sCle + " » ne peut pas contenir de saut de ligne. Réinstallez ebony.")
+		FIN
+	FIN
+
+	// Vrai si le texte peut être un nom de méthode : ASCII, majuscule en tête, 60 caractères au plus, pas un mot réservé d'OWL.
+	PROCEDURE PUBLIQUE NomValide(sNom est une chaîne) : booléen
+		SI Taille(sNom) < 1 OU Taille(sNom) > 60 ALORS
+			RENVOYER Faux
+		FIN
+		POUR i = 1 À Taille(sNom)
+			nCode      est un entier  = Asc(Milieu(sNom, i, 1))
+			bMajuscule est un booléen = nCode >= 65 ET nCode <= 90
+			bLettre    est un booléen = bMajuscule OU (nCode >= 97 ET nCode <= 122)
+			bChiffre   est un booléen = nCode >= 48 ET nCode <= 57
+			SI i = 1 ET PAS bMajuscule ALORS
+				RENVOYER Faux
+			FIN
+			SI PAS bLettre ET PAS bChiffre ALORS
+				RENVOYER Faux
+			FIN
+		FIN
+		RENVOYER PAS EbEstMotReserveOwl(sNom)
+	FIN
+
+	// Vrai si le texte peut être un nom de module : minuscules ASCII, chiffres et tirets, lettre en tête, 60 caractères au plus.
+	PROCEDURE PUBLIQUE NomModuleValide(sNom est une chaîne) : booléen
+		SI Taille(sNom) < 1 OU Taille(sNom) > 60 ALORS
+			RENVOYER Faux
+		FIN
+		POUR i = 1 À Taille(sNom)
+			nCode    est un entier  = Asc(Milieu(sNom, i, 1))
+			bLettre  est un booléen = nCode >= 97 ET nCode <= 122
+			bChiffre est un booléen = (nCode >= 48 ET nCode <= 57) OU nCode = 45
+			SI i = 1 ET PAS bLettre ALORS
+				RENVOYER Faux
+			FIN
+			SI PAS bLettre ET PAS bChiffre ALORS
+				RENVOYER Faux
+			FIN
+		FIN
+		RENVOYER Vrai
+	FIN
+FIN

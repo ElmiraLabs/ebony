@@ -1,0 +1,55 @@
+// Tests du script de « ebony route list » et de la lecture de sa sortie (fonctions pures).
+
+// Cas normal : le script déclare les routes du projet par son identifiant, puis écrit la liste entre deux marqueurs.
+PROCEDURE scenario_script_routes_contenu()
+	sScript est une chaîne = EbContenuScriptRoutes("AppBoutique")
+	dbgVérifieVrai(Position(sScript, "AppBoutiqueDeclareRoutes()") > 0, "appelle la procédure des routes du projet")
+	dbgVérifieVrai(Position(sScript, "cEbRouteur.ListeRoutes()") > 0, "écrit la liste du routeur")
+	dbgVérifieVrai(Position(sScript, Caract(34) + EbMarqueurRoutesDebut() + Caract(34)) > 0, "marqueur de début")
+	dbgVérifieVrai(Position(sScript, Caract(34) + EbMarqueurRoutesFin() + Caract(34)) > 0, "marqueur de fin")
+	dbgVérifieVrai(Position(sScript, Caract(13)) = 0, "fins de ligne LF seules")
+FIN
+
+// Le script ne déclare aucune variable : une variable de sommet d'un fichier est une globale du projet (elle masquerait ou heurterait une variable locale d'un autre fichier).
+PROCEDURE scenario_script_routes_sans_variable()
+	sScript est une chaîne = EbContenuScriptRoutes("AppBoutique")
+	dbgVérifieVrai(Position(sScript, " est un") = 0 ET Position(sScript, " est une") = 0, "aucune déclaration de variable")
+FIN
+
+// projet.owl écrit lui aussi sur la sortie : seules les lignes entre les marqueurs sont des routes.
+PROCEDURE scenario_routes_dans_sortie_ignore_le_reste()
+	sSortie est une chaîne = ""
+	sSortie += "boutique : projet créé par ebony" + Caract(10)
+	sSortie += EbMarqueurRoutesDebut() + Caract(10)
+	sSortie += "GET /  [accueil]" + Caract(10)
+	sSortie += "POST /clients  [clients.store]" + Caract(10)
+	sSortie += EbMarqueurRoutesFin() + Caract(10)
+	sSortie += "boutique : projet créé par ebony" + Caract(10)
+	tabRoutes est un tableau de chaînes = EbRoutesDansSortie(sSortie)
+	dbgVérifieEgalité(tabRoutes..Occurrence, 2, "deux routes")
+	dbgVérifieEgalité(tabRoutes[1], "GET /  [accueil]", "première route, dans l'ordre")
+	dbgVérifieEgalité(tabRoutes[2], "POST /clients  [clients.store]", "seconde route")
+FIN
+
+// Une sortie de Windows (retours chariot) donne les mêmes lignes, sans retour chariot en fin de ligne.
+PROCEDURE scenario_routes_dans_sortie_retours_chariot()
+	sSortie   est une chaîne            = EbMarqueurRoutesDebut() + Caract(13) + Caract(10) + "GET /  [accueil]" + Caract(13) + Caract(10) + EbMarqueurRoutesFin() + Caract(13) + Caract(10)
+	tabRoutes est un tableau de chaînes = EbRoutesDansSortie(sSortie)
+	dbgVérifieEgalité(tabRoutes..Occurrence, 1, "une route")
+	dbgVérifieEgalité(tabRoutes[1], "GET /  [accueil]", "sans retour chariot")
+FIN
+
+// Un projet sans route : les marqueurs sont là, la liste est vide, et la sortie est complète (le script est allé au bout).
+PROCEDURE scenario_sortie_sans_route_est_complete()
+	sSortie est une chaîne = EbMarqueurRoutesDebut() + Caract(10) + Caract(10) + EbMarqueurRoutesFin() + Caract(10)
+	dbgVérifieVrai(EbSortieComplete(sSortie), "complète")
+	dbgVérifieEgalité(EbRoutesDansSortie(sSortie)..Occurrence, 0, "aucune route, pas de ligne vide")
+FIN
+
+// Sans marqueurs, ou dans le mauvais ordre : le script n'est pas allé au bout, la sortie n'est pas complète et ne donne aucune route.
+PROCEDURE scenario_sortie_incomplete()
+	dbgVérifieFaux(EbSortieComplete(""), "sortie vide")
+	dbgVérifieFaux(EbSortieComplete("GET /  [accueil]"), "sans marqueurs")
+	dbgVérifieFaux(EbSortieComplete(EbMarqueurRoutesFin() + Caract(10) + EbMarqueurRoutesDebut()), "marqueurs inversés")
+	dbgVérifieEgalité(EbRoutesDansSortie("GET /  [accueil]")..Occurrence, 0, "rien hors des marqueurs")
+FIN

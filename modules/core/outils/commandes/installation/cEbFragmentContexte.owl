@@ -1,0 +1,53 @@
+// Une méthode qu'un module ajoute au contexte de requête (manifeste « contexte ») : nom, signature, corps. Valeur immuable.
+cEbFragmentContexte est une Classe
+PRIVÉ
+	sModule        est une chaîne            = ""
+	sNom           est une chaîne            = ""
+	sParametres    est une chaîne            = ""
+	sRetour        est une chaîne            = ""
+	tabDependances est un tableau de chaînes
+	tabLignes      est un tableau de chaînes
+
+	PROCEDURE Constructeur(sLeModule est une chaîne, sLeNom est une chaîne, sLesParametres est une chaîne, sLeRetour est une chaîne, tabLesDependances est un tableau de chaînes, tabLesLignes est un tableau de chaînes)
+		:sModule = sLeModule
+		:sNom = sLeNom
+		:sParametres = sLesParametres
+		:sRetour = sLeRetour
+		POUR TOUT sDependance DE tabLesDependances
+			TableauAjoute(:tabDependances, sDependance)
+		FIN
+		POUR TOUT sLigne DE tabLesLignes
+			TableauAjoute(:tabLignes, sLigne)
+		FIN
+	FIN
+
+	// Le module qui l'apporte (le nom de son dossier dans modules/).
+	PROCEDURE PUBLIQUE Module() : chaîne
+		RENVOYER :sModule
+	FIN
+
+	// Le nom de la méthode (PascalCase, ASCII, jamais un mot réservé d'OWL).
+	PROCEDURE PUBLIQUE Nom() : chaîne
+		RENVOYER :sNom
+	FIN
+
+	// Les paramètres tels qu'ils s'écrivent entre les parenthèses, ou « » s'il n'y en a pas.
+	PROCEDURE PUBLIQUE Parametres() : chaîne
+		RENVOYER :sParametres
+	FIN
+
+	// Le type rendu (« chaîne », « cEbContexte »…), ou « » si la méthode ne rend rien.
+	PROCEDURE PUBLIQUE TypeRendu() : chaîne
+		RENVOYER :sRetour
+	FIN
+
+	// Les modules dont le corps dépend, en plus du sien et du cœur (« dependances » du manifeste).
+	PROCEDURE PUBLIQUE Dependances() : tableau de chaînes
+		RENVOYER :tabDependances
+	FIN
+
+	// Les lignes du corps, sans indentation (le générateur indente).
+	PROCEDURE PUBLIQUE Lignes() : tableau de chaînes
+		RENVOYER :tabLignes
+	FIN
+FIN

@@ -1,7 +1,7 @@
 // Commande éversioné (ebony --version) et lecture de la version d'ebony, partagée avec édoctoré.
 EbCommandeVersion est une CollectionDeProcédures
 
-	// Version d'ebony, lue dans modules/core/execution/VERSION de l'installation ; vide si elle est illisible (le rapport de « doctor » le dit déjà par ailleurs).
+	// Version d'ebony lue dans l'installation ; vide si elle est illisible.
 	PROCEDURE EbVersionEbony(oSysteme est un iEbSystemeFichiers) : chaîne
 		sVersion est une chaîne = ""
 		QUAND EXCEPTION DANS

@@ -1,0 +1,56 @@
+// Le script « ebony-routes.owl » de « route list » et la lecture de sa sortie. Fonctions pures.
+// Le script est écrit une fois à la racine du projet et jamais remplacé ; il porte en dur le nom de la procédure des routes.
+EbScriptRoutes est une CollectionDeProcédures
+
+	// Le nom du fichier, à la racine du projet.
+	PROCEDURE EbNomScriptRoutes() : chaîne
+		RENVOYER "ebony-routes.owl"
+	FIN
+
+	// Les marqueurs qui encadrent la liste dans la sortie du script ; le reste de la sortie est ignoré.
+	PROCEDURE EbMarqueurRoutesDebut() : chaîne
+		RENVOYER "ebony-routes-debut"
+	FIN
+
+	PROCEDURE EbMarqueurRoutesFin() : chaîne
+		RENVOYER "ebony-routes-fin"
+	FIN
+
+	// Le contenu du script d'un projet : déclare les routes, puis écrit une ligne par route entre les deux marqueurs.
+	PROCEDURE EbContenuScriptRoutes(sIdentifiant est une chaîne) : chaîne
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, "// ebony-routes.owl : écrit par « ebony route list », qui le lance pour afficher les routes du projet. Ce fichier est à vous : ebony ne le remplace jamais.")
+		sContenu += EbLigneGeneree(0, "// Il déclare les routes sans démarrer le service. Si vous renommez la procédure des routes (start/Routes.owl), changez-la ici aussi.")
+		sContenu += EbLigneGeneree(0, sIdentifiant + "DeclareRoutes()")
+		sContenu += EbLigneGeneree(0, "Trace(" + Caract(34) + EbMarqueurRoutesDebut() + Caract(34) + ")")
+		sContenu += EbLigneGeneree(0, "Trace(TableauVersChaîne(cEbRouteur.ListeRoutes(), Caract(10)))")
+		sContenu += EbLigneGeneree(0, "Trace(" + Caract(34) + EbMarqueurRoutesFin() + Caract(34) + ")")
+		RENVOYER sContenu
+	FIN
+
+	// Les lignes de routes d'une sortie : ce qui est entre les marqueurs, sans ligne vide. Vide si les marqueurs manquent.
+	PROCEDURE EbRoutesDansSortie(sSortie est une chaîne) : tableau de chaînes
+		tabRoutes est un tableau de chaînes
+		bDedans   est un booléen            = Faux
+		tabLignes est un tableau de chaînes = ChaîneVersTableau(Remplace(sSortie, Caract(13), ""), Caract(10))
+		POUR TOUT sLigne DE tabLignes
+			SI sLigne = EbMarqueurRoutesFin() ALORS
+				bDedans = Faux
+			FIN
+			SI bDedans ET sLigne <> "" ALORS
+				TableauAjoute(tabRoutes, sLigne)
+			FIN
+			SI sLigne = EbMarqueurRoutesDebut() ALORS
+				bDedans = Vrai
+			FIN
+		FIN
+		RENVOYER tabRoutes
+	FIN
+
+	// Vrai si la sortie contient les deux marqueurs, dans l'ordre : le script est allé au bout, même sans route.
+	PROCEDURE EbSortieComplete(sSortie est une chaîne) : booléen
+		nDebut est un entier = Position(sSortie, EbMarqueurRoutesDebut())
+		nFin   est un entier = Position(sSortie, EbMarqueurRoutesFin())
+		RENVOYER nDebut > 0 ET nFin > nDebut
+	FIN
+FIN

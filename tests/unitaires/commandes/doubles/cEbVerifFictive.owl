@@ -4,7 +4,7 @@ PRIVÉ
 	oResultat est un cEbResultatVerification
 
 	PROCEDURE Constructeur(resultat est un cEbResultatVerification)
-		:oResultat = resultat
+		:oResultat <- resultat
 	FIN
 
 	// Identifiant stable de la vérification (sortie « ebony doctor --json ») : il ne change jamais, même si le libellé change.

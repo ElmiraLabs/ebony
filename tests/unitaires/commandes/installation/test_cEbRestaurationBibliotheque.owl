@@ -1,8 +1,6 @@
-// Tests de cEbRestaurationBibliotheque (« ebony restore ») avec un faux disque : le cas normal (après un git clone), chaque situation de ebony/ existant,
-// chaque erreur avec son code, et la preuve que RIEN n'est écrit ni supprimé quand l'opération est refusée.
+// Tests de cEbRestaurationBibliotheque (« ebony restore ») avec un faux disque : cas normal, ebony/ existant, erreurs, rien écrit ni supprimé.
 
-// Un disque où ebony est installé dans D:\ebony (bibliothèque : 3 fichiers, version 0.1.0) et où l'utilisateur est dans le projet C:\Projets\mon-app,
-// dont ebony.conf demande la version donnée. ebony/ n'existe pas (c'est l'état après un git clone : le dossier est ignoré par git).
+// Un disque où ebony est installé dans D:\ebony et où l'utilisateur est dans C:\Projets\mon-app ; ebony/ n'existe pas, comme après un git clone.
 PROCEDURE EbTestDisqueProjet(sVersionConf est une chaîne) : cEbSystemeFichiersFictif
 	oDisque est un cEbSystemeFichiersFictif("C:\Projets\mon-app")
 	oDisque.DefinitInstallation("D:\ebony")
@@ -223,7 +221,7 @@ PROCEDURE scenario_installe_trop_ancien_ou_autre_generation()
 	dbgVérifieFaux(oMineur.DossierExiste("C:\Projets\mon-app\ebony"), "ebony/ n'est pas créé")
 FIN
 
-// ebony/ existant : « déjà à jour » dès que son VERSION satisfait le minimum (même s'il est plus ancien que l'ebony installé) ; rien n'est écrit, c'est SA version qui est rapportée.
+// ebony/ existant : « déjà à jour » dès que son VERSION satisfait le minimum ; rien n'est écrit et c'est sa version qui est rapportée.
 PROCEDURE scenario_ebony_existant_satisfait_le_minimum()
 	oDisque est un cEbSystemeFichiersFictif = EbTestDisqueProjet("0.1.0")
 	oDisque.EcritTexte("D:\ebony\modules\core\execution\VERSION", "0.1.5" + Caract(10))

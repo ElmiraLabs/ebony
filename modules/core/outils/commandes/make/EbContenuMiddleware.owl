@@ -1,0 +1,22 @@
+// Le contenu d'un middleware écrit par « ebony make middleware ». Fonction pure : se teste sans disque.
+EbContenuMiddleware est une CollectionDeProcédures
+
+	// app/http/Middleware<Nom>.owl : une Collection avec une procédure qui reçoit le contexte et passe au suivant. Le fichier est à l'utilisateur.
+	PROCEDURE EbContenuDuMiddleware(sCollection est une chaîne, sProcedure est une chaîne, sNom est une chaîne) : chaîne
+		sContenu est une chaîne = ""
+		sContenu += EbLigneGeneree(0, "// " + sCollection + " : le middleware « " + sNom + " », écrit par « ebony make middleware ». Ce fichier est à vous : ebony ne le remplace jamais.")
+		sContenu += EbLigneGeneree(0, "// Pour l'utiliser, dans la procédure qui déclare vos routes (start/Routes.owl) :")
+		sContenu += EbLigneGeneree(0, "//     cEbRouteur.UtiliseGlobal(" + sCollection + "." + sProcedure + ")                 toutes les routes déclarées ensuite")
+		sContenu += EbLigneGeneree(0, "//     cEbRouteur.GroupeUtilise(" + Caract(34) + "v1" + Caract(34) + ", " + sCollection + "." + sProcedure + ", ...)   toutes les routes d'un groupe")
+		sContenu += EbLigneGeneree(0, "//     cEbRouteur.Get(...).Utilise(" + sCollection + "." + sProcedure + ")              une seule route")
+		sContenu += EbLigneGeneree(0, sCollection + " est une CollectionDeProcédures")
+		sContenu += EbLigneGeneree(0, "")
+		sContenu += EbLigneGeneree(1, "// Un middleware reçoit le contexte de la requête. oC.Suivant() passe au middleware suivant, puis à la route ; ce qui est écrit après s'exécute au retour (enchaînement « en oignon »).")
+		sContenu += EbLigneGeneree(1, "// Sans oC.Suivant(), la chaîne s'arrête : répondez vous-même, par exemple oC.Arrête(401, " + Caract(96) + "{" + Caract(34) + "code" + Caract(34) + ":" + Caract(34) + "non_autorise" + Caract(34) + "}" + Caract(96) + ").")
+		sContenu += EbLigneGeneree(1, "PROCEDURE " + sProcedure + "(oC est un cEbContexte)")
+		sContenu += EbLigneGeneree(2, "oC.Suivant()")
+		sContenu += EbLigneGeneree(1, "FIN")
+		sContenu += EbLigneGeneree(0, "FIN")
+		RENVOYER sContenu
+	FIN
+FIN

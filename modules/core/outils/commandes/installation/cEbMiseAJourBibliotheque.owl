@@ -1,29 +1,17 @@
-// « ebony upgrade » : aligne le projet du dossier COURANT sur l'ebony installé. Après l'opération, ebony/ contient la bibliothèque de l'ebony installé et
-// ebony.version (le minimum, comme « ^1.2.0 » dans un package.json) de ebony.conf vaut la version de cet ebony. Sert quand « ebony restore » refuse (voir cEbRestaurationBibliotheque),
-// ou pour adopter volontairement une bibliothèque plus récente. Règles décidées le 2026-10-25 :
-//   - il faut un ebony.conf dans le dossier courant (pas de remontée vers les dossiers parents) ;
-//   - upgrade ne RÉTROGRADE jamais : si l'ebony installé est plus ancien que le minimum du projet, refus (installer un ebony plus récent) ;
-//   - ebony ne supprime JAMAIS rien (OWL n'a pas de suppression récursive) : ebony/ absent ou vide → copie ; ebony/ déjà à la version de l'ebony installé → laissé tel quel ;
-//     ebony/ d'une autre version, ou sans VERSION lisible → refus, à supprimer à la main puis relancer ;
-//   - ebony.conf n'est modifié que sur ebony.version (le reste du fichier est conservé) et seulement si ce minimum diffère de la version installée ;
-//   - config/env.json (à l'utilisateur) n'est jamais modifié : les variables que les modules du projet déclarent et qu'il ne déclare pas sont SIGNALÉES (VariablesAbsentes), décision du 2026-11-17 après l'essai sur un projet ancien (APP_ENV absente) ;
-//     « ebony supprime ebony/ lui-même » a été refusé le même jour : la règle « ebony ne supprime jamais rien » n'a qu'une exception, uninstall ;
-//   - tout est vérifié AVANT d'écrire. Ordre des écritures : la bibliothèque d'abord, ebony.conf ensuite ; si la seconde échoue, relancer upgrade termine le travail (ebony/ est alors déjà à jour).
-// Ne connaît que les ports iEbSystemeFichiers et iEbEcritureFichiers : se teste avec un faux disque. Chaque erreur est une exception de code :
-// 30 OWL mal placé, 31 pas un projet ebony, 32 ebony.conf sans version valide, 22 installation d'ebony illisible, 34 ebony/ inadapté, 35 copie interrompue,
-// 36 l'ebony installé est plus ancien que le minimum du projet, 37 ebony.conf non modifié.
+// « ebony upgrade » : aligne le projet du dossier courant sur l'ebony installé (ebony/ et ebony.version).
+// Ne rétrograde jamais et ne supprime rien ; config/env.json n'est jamais modifié, ses variables manquantes sont signalées.
+// Tout est vérifié avant d'écrire. Erreurs : 22, 30 à 32 et 34 à 37.
 cEbMiseAJourBibliotheque est une Classe
 PRIVÉ
 	oSysteme  est un iEbSystemeFichiers
 	oEcriture est un iEbEcritureFichiers
 
 	PROCEDURE Constructeur(systeme est un iEbSystemeFichiers, ecriture est un iEbEcritureFichiers)
-		:oSysteme = systeme
-		:oEcriture = ecriture
+		:oSysteme <- systeme
+		:oEcriture <- ecriture
 	FIN
 
-	// Les clés des variables que les modules du projet déclarent dans les manifestes de l'ebony installé (pour le fournisseur noté dans ebony.conf) et que config/env.json ne déclare pas. Lecture seule : upgrade ne modifie jamais
-	// config/env.json (il est à l'utilisateur), il signale. Sans config/env.json lisible, rien n'est signalé (un projet qui n'a pas de schéma n'a pas de variables à comparer).
+	// Les clés des variables que les modules du projet déclarent et que config/env.json ne déclare pas ; lecture seule.
 	PROCEDURE PRIVÉE VariablesAbsentes(sLancement est une chaîne, sTexteConf est une chaîne, oInstallee est un cEbBibliothequeInstallee) : tableau de chaînes
 		tabAbsentes est un tableau de chaînes
 		sSchema     est une chaîne            = EbJointChemin(sLancement, "config\env.json")
@@ -69,7 +57,7 @@ PRIVÉ
 		FIN
 
 		oInstallee est un cEbBibliothequeInstallee(:oSysteme)
-		// Un projet qui note ses modules ne reçoit que ceux-là ; un ebony.conf plus ancien, sans ce membre, reçoit tous ceux de l'installation.
+		// Un projet qui note ses modules ne reçoit que ceux-là ; un ebony.conf ancien reçoit tous ceux de l'installation.
 		SI EbConfDeclareModules(sTexteConf) ALORS
 			oInstallee.Choisit(EbModulesDeLaConf(sTexteConf))
 		FIN

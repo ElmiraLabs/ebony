@@ -1,5 +1,4 @@
-// Tests de EbFichiersModules : quels fichiers des modules écrire pour un projet et une commande, d'après ce que leur manifeste demande (commande, capacité du fournisseur, option auth).
-// Fonctions pures, des fournisseurs inventés : le cœur ne connaît aucun nom, il compare les mots que le manifeste donne.
+// Tests de EbFichiersModules : quels fichiers des modules écrire pour un projet et une commande, avec des fournisseurs inventés.
 
 // Un fichier de module de test : chemin, option, capacité, commande ; une ligne de contenu qui porte le jeton de la table des utilisateurs.
 PROCEDURE EbTestFichierSelection(sChemin est une chaîne, sOption est une chaîne, sCapacite est une chaîne, sCommande est une chaîne) : cEbFichierModule

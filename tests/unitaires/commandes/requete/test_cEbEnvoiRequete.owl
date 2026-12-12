@@ -1,5 +1,4 @@
-// Tests de cEbEnvoiRequete (« ebony request ») avec le client fictif, sans réseau : la requête arrive telle quelle, une réponse 404 ou 500 est rendue comme une réponse
-// (pas une erreur), et seule l'absence de réponse lève le code 50.
+// Tests de cEbEnvoiRequete (« ebony request ») avec le client fictif : une réponse 404 ou 500 est une réponse, seule l'absence de réponse lève le code 50.
 
 PROCEDURE EbTestDemande() : cEbDemandeHttp
 	tabNoms    est un tableau de chaînes
@@ -42,7 +41,7 @@ PROCEDURE scenario_erreurs_http_sont_des_reponses()
 	dbgVérifieEgalité(oReponse.Corps(), "boum", "corps du 500")
 FIN
 
-// Aucune réponse : code 50, avec l'adresse tentée, la cause rapportée par OWL, et une piste (service lancé ? bon port ?).
+// Aucune réponse : code 50, avec l'adresse tentée, la cause rapportée par OWL et une piste.
 PROCEDURE scenario_aucune_reponse()
 	oClient est un cEbClientHttpFictif
 	oClient.DefinitPanne("HTTPEnvoie: échec réseau (code status 0).")

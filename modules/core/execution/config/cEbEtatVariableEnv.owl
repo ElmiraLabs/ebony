@@ -1,6 +1,5 @@
-// L'état d'une variable après lecture de .env et .env.secrets : d'où vient sa valeur, est-elle valide, et sinon pourquoi. Objet valeur immuable.
-// Ne porte JAMAIS la valeur : un secret ne peut donc pas fuir par un objet d'état, une sortie JSON ou un message (Erreur() ne cite pas non plus la valeur d'un secret).
-// Source() : « .env », « .env.secrets », « defaut » (la valeur par défaut du schéma) ou « absente » (ni lue ni par défaut).
+// État d'une variable après lecture de .env et .env.secrets : source, validité, erreur. Ne porte jamais la valeur.
+// Source() : « .env », « .env.secrets », « defaut » ou « absente ».
 cEbEtatVariableEnv est une Classe
 PRIVÉ
 	oVariable est un cEbVariableEnv
@@ -9,7 +8,7 @@ PRIVÉ
 	sErreur   est une chaîne        = ""
 
 	PROCEDURE Constructeur(Variable est un cEbVariableEnv, Source est une chaîne, Valide est un booléen, Erreur est une chaîne)
-		:oVariable = Variable
+		:oVariable <- Variable
 		:sSource = Source
 		:bValide = Valide
 		:sErreur = Erreur

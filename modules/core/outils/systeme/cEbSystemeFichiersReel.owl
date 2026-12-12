@@ -10,9 +10,16 @@ cEbSystemeFichiersReel est une Classe implemente iEbSystemeFichiers implemente i
 		RENVOYER fRepEnCours()
 	FIN
 
-	// Le lanceur passe -racine=. Sans lui (tests, owl lancé à la main), la valeur est vide.
+	// Transmis par le lanceur (-racine=) ; vide sinon.
 	PROCEDURE DossierInstallation() : chaîne
-		RENVOYER LigneCommande("racine", "")
+		sRacine est une chaîne = LigneCommande("racine", "")
+		SI sRacine = "" ALORS
+			sExe est une chaîne = fRepExe()
+			SI fFichierExiste(sExe + "/modules/core/execution/VERSION") ALORS
+				sRacine = sExe
+			FIN
+		FIN
+		RENVOYER sRacine
 	FIN
 
 	// Le lanceur passe -affiche= (nom long, pour les messages). Sans lui, on affiche le dossier d'installation tel quel.
@@ -20,9 +27,45 @@ cEbSystemeFichiersReel est une Classe implemente iEbSystemeFichiers implemente i
 		RENVOYER LigneCommande("affiche", :DossierInstallation())
 	FIN
 
-	// Le lanceur passe -programmes=. Sans lui (tests, owl lancé à la main), la valeur est vide.
+	// Le chemin du seul .exe du dossier de l'exécutable en cours ; "" s'il y en a plusieurs ou aucun (sous « owl »).
+	PROCEDURE CheminExecutable() : chaîne
+		sDossier est une chaîne            = fRepExe()
+		tabExe   est un tableau de chaînes
+		POUR TOUT sNom DE :ListeFichiers(sDossier)
+			SI Droite(Minuscule(sNom), 4) = ".exe" ALORS
+				TableauAjoute(tabExe, sNom)
+			FIN
+		FIN
+		SI tabExe..Occurrence <> 1 ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER EbJointChemin(sDossier, tabExe[1])
+	FIN
+
+	// Le dossier des programmes : -programmes=, sinon EBONY_PROGRAMMES, sinon %LOCALAPPDATA%\Programs ; "" si inconnu.
 	PROCEDURE DossierProgrammes() : chaîne
-		RENVOYER LigneCommande("programmes", "")
+		sDonne est une chaîne = LigneCommande("programmes", "")
+		SI sDonne <> "" ALORS
+			RENVOYER sDonne
+		FIN
+		sDonne = SysVariableEnvironnement("EBONY_PROGRAMMES", "")
+		SI sDonne <> "" ALORS
+			RENVOYER sDonne
+		FIN
+		sLocal est une chaîne = SysVariableEnvironnement("LOCALAPPDATA", "")
+		SI sLocal = "" ALORS
+			RENVOYER ""
+		FIN
+		RENVOYER EbJointChemin(sLocal, "Programs")
+	FIN
+
+	// Le lanceur passe -programmeslong= (nom long, pour le PATH). Sans lui, on retombe sur le nom transmis par -programmes=.
+	PROCEDURE DossierProgrammesLong() : chaîne
+		sLong est une chaîne = LigneCommande("programmeslong", "")
+		SI sLong = "" ALORS
+			RENVOYER :DossierProgrammes()
+		FIN
+		RENVOYER sLong
 	FIN
 
 	PROCEDURE DossierExiste(chemin est une chaîne) : booléen
@@ -44,14 +87,12 @@ cEbSystemeFichiersReel est une Classe implemente iEbSystemeFichiers implemente i
 		RENVOYER fFichierExiste(EbCheminDuSysteme(chemin))
 	FIN
 
-	// Mesuré (owl 1.5.0) : fListeFichier liste aussi les fichiers cachés (.gitkeep) ; un dossier qui ne contient qu'un sous-dossier vide
-	// n'a aucun fichier mais un répertoire : il faut tester les deux listes.
 	PROCEDURE DossierEstVide(chemin est une chaîne) : booléen
 		sDossier est une chaîne = Remplace(chemin, "\", "/")
 		RENVOYER fListeFichier(sDossier + "/*") = "" ET fListeRépertoire(sDossier) = ""
 	FIN
 
-	// fListeFichier est récursif par défaut et rend des chemins complets séparés par CRLF : on ne garde que ceux dont le parent est le dossier demandé.
+	// Ne garde que les fichiers dont le parent est le dossier demandé.
 	PROCEDURE ListeFichiers(chemin est une chaîne) : tableau de chaînes
 		tabNoms est un tableau de chaînes
 		SI PAS fRepExiste(EbCheminDuSysteme(chemin)) ALORS
@@ -69,7 +110,7 @@ cEbSystemeFichiersReel est une Classe implemente iEbSystemeFichiers implemente i
 		RENVOYER tabNoms
 	FIN
 
-	// fListeRépertoire est récursif par défaut et rend des chemins complets séparés par CRLF (mesuré avec OWL 1.8.0, vide pour un dossier absent) : même filtre que ListeFichiers.
+	// Même filtre que ListeFichiers pour les sous-dossiers.
 	PROCEDURE ListeDossiers(chemin est une chaîne) : tableau de chaînes
 		tabNoms est un tableau de chaînes
 		SI PAS fRepExiste(EbCheminDuSysteme(chemin)) ALORS
@@ -114,8 +155,6 @@ cEbSystemeFichiersReel est une Classe implemente iEbSystemeFichiers implemente i
 		FIN
 	FIN
 
-	// Mesuré (owl 1.5.0) : fCopieFichier renvoie Vrai/Faux, copie octet pour octet (binaire compris), remplace l'existant, et échoue (Faux) si la source est absente,
-	// si le dossier parent de la destination est absent ou si la destination est un dossier.
 	PROCEDURE CopieFichier(source est une chaîne, destination est une chaîne)
 		SI PAS fFichierExiste(EbCheminDuSysteme(source)) ALORS
 			ExceptionDéclenche(12, "copie impossible : le fichier source n'existe pas : " + source)

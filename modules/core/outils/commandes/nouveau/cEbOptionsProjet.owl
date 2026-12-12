@@ -1,5 +1,5 @@
-// Les choix faits pour « ebony new » : kit, base de données, authentification par jetons et table des utilisateurs. Objet valeur immuable, rempli par le constructeur.
-// Les valeurs sont déjà vérifiées par EbAnalyseArgumentsNew  ; sans option, le kit est api, la base est le défaut du module qui offre les fournisseurs, sans authentification. Un kit sans base (slim) a une base vide et pas d'authentification.
+// Les choix faits pour « ebony new » : kit, base, authentification par jetons, table des utilisateurs. Valeur immuable, déjà vérifiée.
+// Sans option : kit api, base par défaut du module qui l'offre, sans authentification. Un kit slim n'a ni base ni authentification.
 cEbOptionsProjet est une Classe
 PRIVÉ
 	sType  est une chaîne = ""
@@ -7,7 +7,7 @@ PRIVÉ
 	bAuth  est un booléen = Faux
 	sTable est une chaîne = ""
 
-	// Ce que les modules installés déclarent dans leur manifeste : variables d'environnement (cEbVariableEnv) et fichiers (cEbFichierModule). Vides tant qu'on ne les a pas lues (AvecModules).
+	// Variables et fichiers déclarés par les manifestes ; vides tant qu'on ne les a pas lus (AvecModules).
 	tabVariablesModules est un tableau
 	tabFichiersModules  est un tableau
 
@@ -18,7 +18,7 @@ PRIVÉ
 		:sTable = TableUtilisateurs
 	FIN
 
-	// Les mêmes choix, avec en plus ce que déclarent les manifestes des modules : leurs variables d'environnement (cEbVariableEnv) et leurs fichiers (cEbFichierModule). Objet valeur : l'original n'est pas modifié.
+	// Les mêmes choix avec en plus les variables et fichiers des manifestes ; l'original n'est pas modifié.
 	PROCEDURE PUBLIQUE AvecModules(variables est un tableau, fichiers est un tableau) : cEbOptionsProjet
 		oCopie est un cEbOptionsProjet(:sType, :sBase, :bAuth, :sTable)
 		oCopie.AjouteModules(variables, fichiers)
@@ -40,7 +40,7 @@ PRIVÉ
 		RENVOYER :tabVariablesModules
 	FIN
 
-	// Les fichiers des modules (cEbFichierModule), dans l'ordre des modules puis de leur manifeste ; vides si on ne les a pas lus (AvecModules).
+	// Les fichiers des modules, dans l'ordre des modules ; vides si on ne les a pas lus.
 	PROCEDURE PUBLIQUE FichiersModules() : tableau
 		RENVOYER :tabFichiersModules
 	FIN
@@ -55,7 +55,7 @@ PRIVÉ
 		RENVOYER :sBase
 	FIN
 
-	// Vrai si le projet a une base de données : c'est ce qui décide des variables DB_*, des lignes de la base dans le service et des textes qui en parlent.
+	// Vrai si le projet a une base de données.
 	PROCEDURE PUBLIQUE ABase() : booléen
 		RENVOYER :sBase <> ""
 	FIN

@@ -1,5 +1,4 @@
-// Lance les vérifications une à une et en tire un rapport. Ne connaît que le contrat iEbVerification.
-// Une vérification qui lève une exception ne fait pas échouer « doctor » : elle devient une erreur du rapport.
+// Lance les vérifications et en tire un rapport ; une vérification qui lève devient une erreur du rapport.
 cEbDoctor est une Classe
 PRIVÉ
 	tabVerifications est un tableau de iEbVerification

@@ -24,7 +24,7 @@
 
 set -eu
 
-VERSION_OWL_REFERENCE=1.9.0
+VERSION_OWL_MINIMALE=1.11.0
 ADRESSE_PAR_DEFAUT=https://github.com/ElmiraLabs/ebony/releases/latest/download
 BASE=${EBONY_URL_BASE:-$ADRESSE_PAR_DEFAUT}
 DOSSIER_VERSIONS=${EBONY_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/ebony}
@@ -90,10 +90,13 @@ fi
 
 command -v owl >/dev/null 2>&1 || echoue "la commande « owl » est introuvable dans le PATH. Installez d'abord OWL (https://github.com/followthewhiteowl/neowl), puis relancez. Rien n'a ete installe."
 VERSION_OWL=$(owl --version 2>/dev/null </dev/null | head -n 1 | awk '{print $2}')
+# 0 si $1 est au moins $2 (comparaison des nombres : 1.10.0 est plus recent que 1.9.0).
+version_au_moins() {
+    awk -v a="$1" -v b="$2" 'BEGIN { na = split(a, x, "."); nb = split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 0 }'
+}
 case $VERSION_OWL in
-    "$VERSION_OWL_REFERENCE") ;;
     "") avertit "la version d'OWL n'a pas pu etre lue (owl --version)." ;;
-    *) avertit "OWL $VERSION_OWL est installe ; ebony est verifie avec OWL $VERSION_OWL_REFERENCE. L'installation continue." ;;
+    *) version_au_moins "$VERSION_OWL" "$VERSION_OWL_MINIMALE" || avertit "OWL $VERSION_OWL est installe ; ebony demande au moins OWL $VERSION_OWL_MINIMALE. L'installation continue." ;;
 esac
 
 # 2. Le dossier temporaire : cree ici, supprime a la fin (le nom vient de mktemp, jamais d'un texte tape).

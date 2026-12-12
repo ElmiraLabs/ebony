@@ -1,0 +1,27 @@
+// Tests de cEbProgrammesReels : ils lancent vraiment owl (« owl --version ») ; dans un dossier accentué, le test attend l'échec.
+
+// owl est trouvé (à côté de lui-même ou dans le PATH), se lance, et sa sortie contient un numéro de version lisible.
+PROCEDURE scenario_programmes_reels_owl_est_trouve_et_repond()
+	oProgrammes est un cEbProgrammesReels
+	sChemin     est une chaîne            = oProgrammes.Trouve("owl")
+	dbgVérifieVrai(sChemin <> "", "owl est trouvé")
+	tabArguments est un tableau de chaînes                                               = ["--version"]
+	oResultat    est un cEbResultatProgramme <- oProgrammes.Lance(sChemin, tabArguments)
+	SI EbContientNonAscii(sChemin) ALORS
+		dbgVérifieEgalité(oResultat.Code(),-1, "chemin accentué : le programme ne démarre pas (limite d'OWL 1.11.0)")
+	SINON
+		dbgVérifieVrai(oResultat.Succes(), "owl --version réussit : " + oResultat.SortieErreur())
+		dbgVérifieEgalité(Gauche(oResultat.Sortie(), 4), "OWL ", "la sortie commence par OWL")
+		dbgVérifieVrai(EbVersionValide(EbVersionDansTexte(oResultat.Sortie())), "un numéro de version lisible : " + oResultat.Sortie())
+	FIN
+FIN
+
+// Un programme qui n'existe pas : introuvable, et son lancement échoue proprement (code -1, rien ne lève).
+PROCEDURE scenario_programmes_reels_programme_inexistant()
+	oProgrammes est un cEbProgrammesReels
+	dbgVérifieEgalité(oProgrammes.Trouve("programme-qui-n-existe-pas"), "", "introuvable")
+	tabAucun  est un tableau de chaînes
+	oResultat est un cEbResultatProgramme <- oProgrammes.Lance("programme-qui-n-existe-pas", tabAucun)
+	dbgVérifieFaux(oResultat.Succes(), "pas un succès")
+	dbgVérifieEgalité(oResultat.Code(),-1, "code -1")
+FIN
